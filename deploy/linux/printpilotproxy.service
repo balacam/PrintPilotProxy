@@ -1,0 +1,70 @@
+# PrintPilotProxy - systemd unit (installed to /etc/systemd/system by install.sh).
+#
+# Runs as the unprivileged user/group "printpilotproxy": TCP 3128 and UDP 37421 are above 1024, so no capability is
+# needed. Members of the "printpilotproxy" group may manage the proxy with the printpilotproxy command (management
+# socket /run/printpilotproxy/management.sock, mode 0660). See docs/LINUX.md.
+
+[Unit]
+Description=PrintPilotProxy forward proxy for PrintPilot clients
+Documentation=file:/opt/printpilotproxy/docs/LINUX.md
+# Listener addresses are resolved at start; the service also rebinds after address changes, but starting after the
+# network is up avoids a first failed attempt.
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# Microsoft.Extensions.Hosting.Systemd sends READY=1 once the host has started.
+Type=notify
+User=printpilotproxy
+Group=printpilotproxy
+WorkingDirectory=/opt/printpilotproxy/service
+ExecStart=/opt/printpilotproxy/service/PrintPilotProxy.Service
+# The service account has no home; .NET and the engine library may want one for per-user stores.
+Environment=HOME=/var/lib/printpilotproxy
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+# Uncomment to allow only root (sudo) to change settings, not members of the printpilotproxy group:
+#Environment=Ipc__RequireAdministrator=true
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+# Folders systemd creates (owned by User/Group, except ConfigurationDirectory which install.sh chowns).
+ConfigurationDirectory=printpilotproxy
+ConfigurationDirectoryMode=0750
+StateDirectory=printpilotproxy
+StateDirectoryMode=0750
+LogsDirectory=printpilotproxy
+LogsDirectoryMode=0750
+RuntimeDirectory=printpilotproxy
+RuntimeDirectoryMode=0750
+# New files: owner read/write, group read (logs), nothing for others.
+UMask=0027
+
+# Sandboxing. Kept compatible with what the proxy needs: outbound TCP to any destination, inbound TCP/UDP,
+# UDP broadcast reception, interface enumeration and address-change notifications (netlink).
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+# The service writes config.json itself (management commands); /etc is otherwise read-only.
+ReadWritePaths=/etc/printpilotproxy
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+# Not set on purpose: MemoryDenyWriteExecute (breaks the .NET JIT), PrivateNetwork/IPAddressDeny (the proxy is a
+# network service), ProtectProc=invisible (harmless today, but peer lookups must stay possible).
+
+[Install]
+WantedBy=multi-user.target

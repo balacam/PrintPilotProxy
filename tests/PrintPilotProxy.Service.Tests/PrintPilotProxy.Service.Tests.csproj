@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- The service host targets net10.0-windows; its tests have to as well. -->
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- The service host is cross-platform (net10.0 from Directory.Build.props), so its tests run on Linux and macOS too. -->
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <RootNamespace>PrintPilotProxy.Service.Tests</RootNamespace>

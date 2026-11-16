@@ -1,8 +1,8 @@
 # Configuration Reference
 
 PrintPilotProxy stores its configuration in a JSON file.
-- **Location**: `C:\ProgramData\PrintPilotProxy\config.json`
-- **Application**: Changes can be made via the WPF UI, CLI, or by editing the JSON directly. The Service validates the configuration upon loading.
+- **Location**: `C:\ProgramData\PrintPilotProxy\config.json` (Windows), `/etc/printpilotproxy/config.json` (Linux), `/Library/Application Support/PrintPilotProxy/config.json` (macOS). See [LINUX.md](LINUX.md#what-is-where) for the other folders.
+- **Application**: Changes can be made via the WPF UI (Windows), the `printpilotproxy` command ([CLI.md](CLI.md)), or by editing the JSON directly. The Service validates the configuration upon loading.
 
 The schema matches the `ProxyConfiguration` class. The tables below use the class names; in the file every property
 name is camelCase (`clientAccess.mode`, `security.allowedDestinationHosts`) and names are matched exactly, so a

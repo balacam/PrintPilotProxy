@@ -28,7 +28,7 @@ reproduce the problem, then set it back to `Information`. Debug is verbose: seve
   - **Resolution**: Open `config.json` and change `Listener.Port` to an available port, or stop the conflicting application.
 
 - **Possible Cause**: Invalid configuration file.
-  - **Diagnosis**: An unreadable `config.json` no longer stops the service: the service runs, the proxy stays stopped, `service.log` has a critical `The configuration could not be loaded at service start` entry and `Failed to load configuration. The configuration file ... cannot be read: <parser message>`, the status response carries `ConfigurationError` (shown by `PrintPilotProxy.Cli status`) and the Security page shows SEC007 as Critical. A file that parses but fails validation shows `ConfigurationValidator` messages instead.
+  - **Diagnosis**: An unreadable `config.json` no longer stops the service: the service runs, the proxy stays stopped, `service.log` has a critical `The configuration could not be loaded at service start` entry and `Failed to load configuration. The configuration file ... cannot be read: <parser message>`, the status response carries `ConfigurationError` (shown by `PrintPilotProxy.Cli status` / `printpilotproxy status`) and the Security page shows SEC007 as Critical. A file that parses but fails validation shows `ConfigurationValidator` messages instead.
   - **Resolution**: In the Management App, check the settings (they show the closed defaults of a fresh install) and apply them; the unreadable file is kept in `backups\` and the proxy starts. Or repair `C:\ProgramData\PrintPilotProxy\config.json` by hand and press Start.
 
 - **Possible Cause**: The warning `The configuration file ... has no clientAccess section` (or `... without a mode`).
@@ -44,7 +44,7 @@ reproduce the problem, then set it back to `Information`. Debug is verbose: seve
 **Symptom**: The service is running and the Management App connects, but the dashboard shows the proxy `Faulted` or `Stopped` and clients cannot connect.
 
 - **Possible Cause**: No usable network address yet (DHCP or Wi-Fi came up after the service), or the selected adapter/address is missing.
-  - **Diagnosis**: `service.log` shows `Proxy engine start failed. Retrying in ... s` followed by `Proxy engine start attempt N failed: ...` warnings, e.g. "Automatic listener mode could not find a usable local network address." The status response (`PrintPilotProxy.Cli status`) shows `"startRetryPending": true` with `failedStartAttempts`, `nextStartAttempt` and `lastStartError`.
+  - **Diagnosis**: `service.log` shows `Proxy engine start failed. Retrying in ... s` followed by `Proxy engine start attempt N failed: ...` warnings, e.g. "Automatic listener mode could not find a usable local network address." `PrintPilotProxy.Cli status` (Linux/macOS: `printpilotproxy status`) shows "Start retry pending: yes" with the attempt count, the next attempt and the last error (`--json`: `startRetryPending`, `failedStartAttempts`, `nextStartAttempt`, `lastStartError`).
   - **Resolution**: Usually none: with `Service.AutoRestartOnFailure` true the service keeps retrying (delays double up to 5 minutes) and retries at once when an address appears. If the configuration is wrong, fix it in the Management App; the next attempt uses the new settings immediately.
 - **Possible Cause**: `Service.AutoRestartOnFailure` is false, or the proxy was stopped with the Stop command.
   - **Resolution**: Start the proxy from the Management App (or `PrintPilotProxy.Cli` / IPC `StartProxy`). A deliberate stop is never undone automatically.
@@ -94,6 +94,7 @@ reproduce the problem, then set it back to `Information`. Debug is verbose: seve
   - **Diagnosis**: Open `services.msc` and check the status of "PrintPilotProxy".
   - **Resolution**: Start the service.
 
+- **Linux/macOS, `printpilotproxy` says "Permission denied" (exit code 4)**: the account is not root and not in the `printpilotproxy` group. Use `sudo`, or `sudo usermod -aG printpilotproxy $USER` and log in again. "not reachable" (exit code 3): the service is not running; `systemctl status printpilotproxy`, `journalctl -u printpilotproxy`.
 - **Possible Cause**: IPC Named Pipe failure.
   - **Diagnosis**: The app logs (if any) show `TimeoutException` when trying to connect to the named pipe.
   - **Resolution**: Restart the "PrintPilotProxy" Windows Service. Ensure no other instances of the App are hanging in the background.

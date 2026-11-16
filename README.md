@@ -38,14 +38,16 @@ graph LR
 - **Forward HTTP/HTTPS Proxy**: Tunnels traffic securely using CONNECT.
 - **Client Access Control (ACL)**: Restrict access by IP or CIDR ranges.
 - **Destination Port Restrictions**: Only allow connections to required ports (e.g., 80, 443).
-- **Windows Service**: Runs seamlessly in the background on Windows.
-- **WPF Management Interface**: Graphical interface for configuration and monitoring.
+- **Background service**: Windows Service, systemd unit on Linux, launchd daemon on macOS.
+- **WPF Management Interface** (Windows): Graphical interface for configuration and monitoring.
+- **Command-line management** (`printpilotproxy`, all platforms): everything the management app does, scriptable, with `--json` output. See [docs/CLI.md](docs/CLI.md).
 - **Security Audits**: Automated checks to ensure your configuration is secure.
 
 ## Supported Platforms
 
-- **Windows**: Fully supported (Windows Service, WPF UI).
-- **Linux**: Planned for future releases (systemd, headless operation).
+- **Windows**: Fully supported (Windows Service, WPF UI, CLI).
+- **Linux** (x64, arm64): service (systemd) and CLI, headless, no GUI. Exercised in a container during development, not yet on a physical server. See [docs/LINUX.md](docs/LINUX.md).
+- **macOS** (x64, arm64): service (launchd) and CLI. Compiled and unit-tested only; not yet run on a Mac. Unsigned, no `.pkg`.
 
 ## Quick Start
 
@@ -62,7 +64,9 @@ Take your system from nothing installed to PrintPilot using the proxy with these
 
 ## Configuration Overview
 
-Configuration is stored in `C:\ProgramData\PrintPilotProxy\config.json`. You can manage it via the WPF UI or edit it directly.
+Configuration is stored in `C:\ProgramData\PrintPilotProxy\config.json` on Windows, `/etc/printpilotproxy/config.json` on Linux and `/Library/Application Support/PrintPilotProxy/config.json` on macOS. Manage it with the WPF UI (Windows) or the `printpilotproxy` command, or edit it directly.
+
+On a headless Linux server: `sudo ./install.sh` from the release archive, then `printpilotproxy clients add <client-ip>` and `printpilotproxy status` ([walkthrough](docs/LINUX.md#headless-linux-server-walkthrough)).
 
 ## Proxy Engine
 

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  PrintPilotProxy launchd daemon (installed to /Library/LaunchDaemons by deploy/macos/install.sh).
+  Runs as the unprivileged user and group "printpilotproxy". The service uses the plain console lifetime under launchd
+  (SIGTERM stops it); KeepAlive restarts it after a crash. Logs: /Library/Logs/PrintPilotProxy (service log), plus the
+  console output in launchd.log there.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.printpilotproxy.service</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/printpilotproxy/service/PrintPilotProxy.Service</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/opt/printpilotproxy/service</string>
+    <key>UserName</key>
+    <string>printpilotproxy</string>
+    <key>GroupName</key>
+    <string>printpilotproxy</string>
+    <key>Umask</key>
+    <integer>23</integer>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HOME</key>
+        <string>/Library/Application Support/PrintPilotProxy/data</string>
+        <key>DOTNET_CLI_TELEMETRY_OPTOUT</key>
+        <string>1</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>ExitTimeOut</key>
+    <integer>30</integer>
+    <key>StandardOutPath</key>
+    <string>/Library/Logs/PrintPilotProxy/launchd.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Library/Logs/PrintPilotProxy/launchd.log</string>
+</dict>
+</plist>

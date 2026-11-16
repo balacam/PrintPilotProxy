@@ -28,7 +28,13 @@ internal sealed class WorkerHarness : IAsyncDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "PrintPilotProxy.Service.Tests", Guid.NewGuid().ToString("N"));
     private bool _started;
 
-    public WorkerHarness()
+    public WorkerHarness() : this(null, null)
+    {
+    }
+
+    /// <param name="protector">Data protector for UpdateUpstreamProxy (null: none, as before).</param>
+    /// <param name="firewall">A real firewall manager instead of the mock (e.g. the Linux "not managed" one).</param>
+    public WorkerHarness(IDataProtector? protector, IPlatformFirewallManager? firewall)
     {
         Paths = new TempPaths(_root);
         Directory.CreateDirectory(_root);
@@ -56,9 +62,9 @@ internal sealed class WorkerHarness : IAsyncDisposable
         Firewall.Setup(f => f.RemoveRuleAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         Worker = new ProxyWorker(
-            Logger, Engine, Discovery.Object, ConfigManager, Firewall.Object, NetworkManager.Object, NetworkDiscovery.Object,
+            Logger, Engine, Discovery.Object, ConfigManager, firewall ?? Firewall.Object, NetworkManager.Object, NetworkDiscovery.Object,
             Ipc, Acl.Object, Mock.Of<IDiagnosticsRunner>(), Mock.Of<IInternetConnectivityTester>(), new SecurityAuditor(),
-            securityValidator: null, networkMonitor: null, levelSwitch: LevelSwitch);
+            securityValidator: null, networkMonitor: null, levelSwitch: LevelSwitch, dataProtector: protector);
     }
 
     private bool _discoveryRunning;

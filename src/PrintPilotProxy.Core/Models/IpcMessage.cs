@@ -42,6 +42,20 @@ public static class IpcMessageTypes
     public const string ApplyFirewallRule = "ApplyFirewallRule";
     public const string RemoveFirewallRule = "RemoveFirewallRule";
 
+    // Added with the cross-platform command-line tool. They are additive: an older client never sends them, and an
+    // older service answers them with "Unknown management request."
+    /// <summary>Lists the configuration backups the service keeps (read-only).</summary>
+    public const string GetBackups = "GetBackups";
+    /// <summary>Copies the current config.json into the backup folder.</summary>
+    public const string BackupConfiguration = "BackupConfiguration";
+    /// <summary>Applies a backup (payload: its file name, no folder) as the configuration.</summary>
+    public const string RestoreConfiguration = "RestoreConfiguration";
+    /// <summary>
+    /// Sets the upstream proxy. The payload carries the password in plain text over the local channel; the service
+    /// protects it with its own data protector, so a client never needs access to the protection key.
+    /// </summary>
+    public const string UpdateUpstreamProxy = "UpdateUpstreamProxy";
+
     public const string StatusResponse = "StatusResponse";
     public const string ConfigurationResponse = "ConfigurationResponse";
     public const string RecentRequestsResponse = "RecentRequestsResponse";
@@ -50,8 +64,37 @@ public static class IpcMessageTypes
     public const string SecurityAuditResponse = "SecurityAuditResponse";
     public const string NetworkInterfacesResponse = "NetworkInterfacesResponse";
     public const string FirewallStatusResponse = "FirewallStatusResponse";
+    public const string BackupsResponse = "BackupsResponse";
 
     // Generic
     public const string Error = "Error";
     public const string Success = "Success";
+}
+
+/// <summary>One configuration backup, as listed by <see cref="IpcMessageTypes.GetBackups"/>.</summary>
+public sealed class ConfigurationBackupInfo
+{
+    /// <summary>File name inside the backup folder; pass it to <see cref="IpcMessageTypes.RestoreConfiguration"/>.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Last write time of the file (UTC).</summary>
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>File size in bytes.</summary>
+    public long SizeBytes { get; set; }
+}
+
+/// <summary>Payload of <see cref="IpcMessageTypes.UpdateUpstreamProxy"/>.</summary>
+public sealed class UpstreamProxyUpdate
+{
+    public UpstreamProxyMode Mode { get; set; } = UpstreamProxyMode.Manual;
+    public string? Host { get; set; }
+    public int Port { get; set; } = 8080;
+    public string? Username { get; set; }
+
+    /// <summary>The new password in plain text. Ignored while <see cref="KeepPassword"/> is true.</summary>
+    public string? Password { get; set; }
+
+    /// <summary>True keeps the stored password (the client did not ask for a new one).</summary>
+    public bool KeepPassword { get; set; } = true;
 }

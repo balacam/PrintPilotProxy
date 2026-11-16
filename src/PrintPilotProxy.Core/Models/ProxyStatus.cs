@@ -92,6 +92,15 @@ public sealed class ProxyStatus
     /// management channel (or the file is repaired and the proxy is started).
     /// </summary>
     public string? ConfigurationError { get; set; }
+
+    /// <summary>Whether the UDP discovery listener is running. Additive and nullable like the supervision fields.</summary>
+    public bool? DiscoveryRunning { get; set; }
+
+    /// <summary>The UDP port the discovery listener uses (37421).</summary>
+    public int? DiscoveryPort { get; set; }
+
+    /// <summary>The operating system the service runs on ("Windows", "Linux", "macOS").</summary>
+    public string? Platform { get; set; }
 }
 
 /// <summary>

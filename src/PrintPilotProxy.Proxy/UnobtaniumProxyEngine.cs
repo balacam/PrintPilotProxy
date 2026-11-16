@@ -95,9 +95,10 @@ public sealed partial class UnobtaniumProxyEngine : IProxyEngine
         _dataProtector = dataProtector;
         _authenticator = authenticator;
         // The engine library insists on a root certificate file even though interception is off. It lives next to
-        // config.json (C:\ProgramData\PrintPilotProxy\rootCert.pfx), not in Program Files. The fallback keeps that
-        // location for hosts that construct the engine without a path provider.
-        _dataDirectory = pathProvider?.ConfigurationDirectory
+        // config.json on Windows (C:\ProgramData\PrintPilotProxy\rootCert.pfx) and in the state folder on Linux and macOS
+        // (IPlatformPathProvider.EngineDirectory), never next to the binaries. The fallback keeps the Windows location
+        // for hosts that construct the engine without a path provider.
+        _dataDirectory = pathProvider?.EngineDirectory
                          ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PrintPilotProxy");
     }
 

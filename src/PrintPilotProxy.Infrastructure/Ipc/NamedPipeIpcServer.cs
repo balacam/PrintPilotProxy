@@ -18,9 +18,7 @@ namespace PrintPilotProxy.Infrastructure.Ipc;
 public sealed class NamedPipeIpcServer : IIpcServer, IAsyncDisposable
 {
     public const string PipeName = "PrintPilotProxy";
-    private const int MaxMessageCharacters = 1024 * 1024;
-    private const int MaxConcurrentConnections = 32;
-    private static readonly TimeSpan ReadIdleTimeout = TimeSpan.FromSeconds(60);
+    private const int MaxConcurrentConnections = IpcConnectionHandler.MaxConcurrentConnections;
     private readonly SemaphoreSlim _connectionBudget = new(MaxConcurrentConnections, MaxConcurrentConnections);
 
     private readonly ILogger<NamedPipeIpcServer> _logger;
@@ -137,130 +135,16 @@ public sealed class NamedPipeIpcServer : IIpcServer, IAsyncDisposable
         }
     }
 
-    /// <summary>Reads one newline-terminated message without ever buffering more than the size limit.</summary>
-    private static async Task<(string? Line, bool TooLong)> ReadBoundedLineAsync(StreamReader reader, CancellationToken cancellationToken)
-    {
-        var sb = new StringBuilder();
-        var buffer = new char[1];
-        while (true)
-        {
-            var read = await reader.ReadAsync(buffer.AsMemory(0, 1), cancellationToken);
-            if (read == 0)
-            {
-                return sb.Length == 0 ? (null, false) : (sb.ToString(), false);
-            }
-
-            var ch = buffer[0];
-            if (ch == (char)10)
-            {
-                if (sb.Length > 0 && sb[sb.Length - 1] == (char)13) sb.Length--;
-                return (sb.ToString(), false);
-            }
-
-            if (sb.Length >= MaxMessageCharacters)
-            {
-                return (null, true);
-            }
-
-            sb.Append(ch);
-        }
-    }
-
-    private async Task HandleConnectionAsync(NamedPipeServerStream stream, CancellationToken cancellationToken)
-    {
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false,
-            bufferSize: 4096, leaveOpen: true);
-        await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-            bufferSize: 4096, leaveOpen: true) { AutoFlush = true };
-
-        while (stream.IsConnected && !cancellationToken.IsCancellationRequested)
-        {
-            string? line;
-            bool tooLong;
-            using (var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-            {
-                idle.CancelAfter(ReadIdleTimeout);
-                try
-                {
-                    (line, tooLong) = await ReadBoundedLineAsync(reader, idle.Token);
-                }
-                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-                {
-                    _logger.LogWarning("IPC client idle for {Seconds}s; closing the connection.", ReadIdleTimeout.TotalSeconds);
-                    break;
-                }
-            }
-
-            if (line is null && !tooLong)
-            {
-                break;
-            }
-
-            if (tooLong)
-            {
-                await WriteResponseAsync(writer, new IpcMessage
-                {
-                    Type = IpcMessageTypes.Error,
-                    Payload = "IPC message exceeds the permitted size."
-                }, cancellationToken);
-                break;
-            }
-
-            IpcMessage? message;
-            try
-            {
-                message = JsonSerializer.Deserialize<IpcMessage>(line);
-            }
-            catch (JsonException)
-            {
-                await WriteResponseAsync(writer, new IpcMessage
-                {
-                    Type = IpcMessageTypes.Error,
-                    Payload = "Invalid IPC message."
-                }, cancellationToken);
-                continue;
-            }
-
-            if (message is null || string.IsNullOrWhiteSpace(message.Type))
-            {
-                await WriteResponseAsync(writer, new IpcMessage
-                {
-                    Type = IpcMessageTypes.Error,
-                    CorrelationId = message?.CorrelationId ?? Guid.NewGuid().ToString("N"),
-                    Payload = "IPC message type is required."
-                }, cancellationToken);
-                continue;
-            }
-
-            // Resolve and attach caller identity context
-            message.ClientIdentity = ResolveCallerIdentity(stream);
-
-            IpcMessage response;
-            try
-            {
-                response = MessageReceived is null
-                    ? new IpcMessage
-                    {
-                        Type = IpcMessageTypes.Error,
-                        CorrelationId = message.CorrelationId,
-                        Payload = "Service management endpoint is not ready."
-                    }
-                    : await MessageReceived(message);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Unhandled error processing IPC message {MessageType}.", message.Type);
-                response = new IpcMessage
-                {
-                    Type = IpcMessageTypes.Error,
-                    CorrelationId = message.CorrelationId,
-                    Payload = "The service could not process the management request."
-                };
-            }
-
-            await WriteResponseAsync(writer, response, cancellationToken);
-        }
-    }
+    // The protocol loop (framing, size limit, idle timeout, identity attachment) is shared with the Unix domain socket
+    // server; only the caller identity comes from the pipe.
+    private Task HandleConnectionAsync(NamedPipeServerStream stream, CancellationToken cancellationToken)
+        => IpcConnectionHandler.RunAsync(
+            stream,
+            () => stream.IsConnected,
+            () => ResolveCallerIdentity(stream),
+            () => MessageReceived,
+            _logger,
+            cancellationToken);
 
     private IpcClientIdentity ResolveCallerIdentity(NamedPipeServerStream stream)
     {
@@ -330,9 +214,6 @@ public sealed class NamedPipeIpcServer : IIpcServer, IAsyncDisposable
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
     private static extern uint GetActiveConsoleSessionId();
-
-    private static async Task WriteResponseAsync(StreamWriter writer, IpcMessage response, CancellationToken cancellationToken)
-        => await writer.WriteLineAsync(JsonSerializer.Serialize(response).AsMemory(), cancellationToken);
 
     private NamedPipeServerStream CreateSecureServerStream()
     {

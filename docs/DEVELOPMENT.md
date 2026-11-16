@@ -3,7 +3,7 @@
 This guide explains how to set up the development environment, build the project, and run it locally.
 
 ## Prerequisites
-- **.NET 10 SDK** (the solution targets `net10.0` / `net10.0-windows`, .NET 10 LTS).
+- **.NET 10 SDK** (the solution targets `net10.0`; only the WPF App and its tests target `net10.0-windows`, .NET 10 LTS).
 - **Visual Studio 2022** (recommended for WPF support) or JetBrains Rider.
 - **Windows 10/11** (required for the WPF App and Windows Service testing).
 
@@ -31,7 +31,13 @@ While the Service is running, open a new terminal to start the UI.
 cd src/PrintPilotProxy.App
 dotnet run
 ```
-The App will connect to the running Service via Named Pipes.
+The App will connect to the running Service via Named Pipes. On Linux/macOS, run the service without root under a scratch root and drive it with the CLI:
+
+```sh
+export PRINTPILOTPROXY_ROOT=/tmp/ppx
+dotnet run --project src/PrintPilotProxy.Service &
+dotnet run --project src/PrintPilotProxy.Cli -- status
+```
 
 ## Running Tests
 Please see [TESTING.md](TESTING.md) for details on running unit and integration tests.
@@ -59,6 +65,7 @@ solution does not build the WiX installer and never writes into `publish\`; only
 
 ## Code Style & Guidelines
 - The project follows standard C# naming conventions.
-- Platform-specific logic (Windows registry, named pipes, firewall) must be isolated in `PrintPilotProxy.Infrastructure`.
+- Platform-specific logic (Windows registry, named pipes, firewall, Unix sockets, file modes) must be isolated in `PrintPilotProxy.Infrastructure` behind a Core interface, and registered per OS in `AddInfrastructureServices`.
+- Command-line output is English only and is not part of the resx translation set. Add a command in `src/PrintPilotProxy.Cli/Commands.cs` (summary, details, at least one example) and regenerate `docs/CLI.md` with `scripts/generate-cli-doc.sh`.
 - Core business logic, configuration models, and security validation must reside in `PrintPilotProxy.Core` without external dependencies.
 - **Dependency Injection**: Services are registered in `InfrastructureServiceExtensions.cs` and `ProxyServiceExtensions.cs`.

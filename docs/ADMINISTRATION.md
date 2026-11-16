@@ -48,7 +48,10 @@ PrintPilotProxy uses an Auto-discovery mechanism to find local private IPv4 addr
 ## Windows Operations
 
 ### Windows Service
-PrintPilotProxy runs natively as a Windows Service (`Microsoft.Extensions.Hosting.WindowsServices`). It handles auto-restarts and headless execution. You can manage it using the standard `services.msc` tool or the WPF Management App.
+PrintPilotProxy runs natively as a Windows Service (`Microsoft.Extensions.Hosting.WindowsServices`). It handles auto-restarts and headless execution. You can manage it using the standard `services.msc` tool, the WPF Management App, or `PrintPilotProxy.Cli.exe` ([CLI.md](CLI.md); run `PrintPilotProxy.Cli help`).
+
+### Linux and macOS
+The same service runs as the systemd unit `printpilotproxy.service` or the launchd daemon `com.printpilotproxy.service`, under the unprivileged `printpilotproxy` account, and is managed with the `printpilotproxy` command. Installation, the management group, firewall commands and logs: [LINUX.md](LINUX.md).
 
 ### Windows Firewall
 With `Firewall.RuleEnabled` (the default) the service keeps two inbound allow rules for `PrintPilotProxy.Service.exe`:
@@ -58,7 +61,7 @@ network Windows classifies as Public keeps working. The management app gets no i
 service over a local named pipe.
 
 ### Logs
-Logs are located in `C:\ProgramData\PrintPilotProxy\Logs\`. Check the Event Viewer if the service fails to start or crashes unexpectedly.
+Logs are located in `C:\ProgramData\PrintPilotProxy\Logs\` (Linux: `/var/log/printpilotproxy` and the journal; macOS: `/Library/Logs/PrintPilotProxy`; `printpilotproxy logs tail` on every platform). Check the Event Viewer if the service fails to start or crashes unexpectedly.
 
 At the default level the log has lifecycle events and one line per request (forwarded requests only while
 `Logging.RequestLoggingEnabled` is on; refused and failed requests always, as warnings). The per-connection trace that

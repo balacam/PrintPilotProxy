@@ -31,6 +31,15 @@ public sealed class ProxyWorker : BackgroundService
     private readonly ISecurityAuditor _securityAuditor;
     private readonly IIpcSecurityValidator? _securityValidator;
     private readonly LoggingLevelSwitch? _levelSwitch;
+    private readonly IDataProtector? _dataProtector;
+    private readonly IPlatformPathProvider? _paths;
+
+    // Backups and hand-edited files may name enums ("AllowList") where config.json written by the service uses numbers.
+    private static readonly JsonSerializerOptions TolerantReadOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: true) }
+    };
     private readonly JsonSerializerOptions _jsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -48,7 +57,10 @@ public sealed class ProxyWorker : BackgroundService
         IpcMessageTypes.RestartProxy,
         IpcMessageTypes.UpdateConfiguration,
         IpcMessageTypes.ApplyFirewallRule,
-        IpcMessageTypes.RemoveFirewallRule
+        IpcMessageTypes.RemoveFirewallRule,
+        IpcMessageTypes.BackupConfiguration,
+        IpcMessageTypes.RestoreConfiguration,
+        IpcMessageTypes.UpdateUpstreamProxy
     };
     private volatile bool _requestLoggingEnabled = true;
 
@@ -86,8 +98,12 @@ public sealed class ProxyWorker : BackgroundService
         ISecurityAuditor securityAuditor,
         IIpcSecurityValidator? securityValidator = null,
         INetworkChangeMonitor? networkMonitor = null,
-        LoggingLevelSwitch? levelSwitch = null)
+        LoggingLevelSwitch? levelSwitch = null,
+        IDataProtector? dataProtector = null,
+        IPlatformPathProvider? paths = null)
     {
+        _dataProtector = dataProtector;
+        _paths = paths;
         _logger = logger;
         _proxyEngine = proxyEngine;
         _discoveryService = discoveryService;
@@ -116,6 +132,10 @@ public sealed class ProxyWorker : BackgroundService
         try
         {
             await _ipcServer.StartAsync(stoppingToken);
+            if (_firewallManager is IUnmanagedFirewall unmanaged)
+            {
+                _logger.LogInformation("Firewall: {Reason}", unmanaged.NotManagedReason);
+            }
 
             // Loaded under the gate: the management channel is already answering, and a configuration applied in the
             // meantime must not be overtaken by settings read before it.
@@ -328,6 +348,10 @@ public sealed class ProxyWorker : BackgroundService
             IpcMessageTypes.RunDiagnostics => await HandleRunDiagnosticsAsync(request),
             IpcMessageTypes.RunInternetTest => await HandleRunInternetTestAsync(request),
             IpcMessageTypes.GetSecurityAudit => await HandleGetSecurityAuditAsync(request),
+            IpcMessageTypes.GetBackups => HandleGetBackups(request),
+            IpcMessageTypes.BackupConfiguration => await HandleBackupConfigurationAsync(request),
+            IpcMessageTypes.RestoreConfiguration => await HandleRestoreConfigurationAsync(request),
+            IpcMessageTypes.UpdateUpstreamProxy => await HandleUpdateUpstreamProxyAsync(request),
             _ => Error(request, "Unknown management request.")
         };
     }
@@ -344,6 +368,18 @@ public sealed class ProxyWorker : BackgroundService
         status.NextStartAttempt = supervision.NextStartAttempt;
         status.LastStartError = supervision.LastStartError;
         status.ConfigurationError = _configurationError;
+        try
+        {
+            var discovery = _discoveryService.GetStatus();
+            status.DiscoveryRunning = discovery.IsRunning;
+            status.DiscoveryPort = discovery.Port;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Discovery status unavailable.");
+        }
+
+        status.Platform = OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : "Linux";
         return JsonResponse(request, IpcMessageTypes.StatusResponse, status);
     }
 
@@ -607,6 +643,12 @@ public sealed class ProxyWorker : BackgroundService
 
     private async Task<IpcMessage> HandleApplyFirewallRuleAsync(IpcMessage request)
     {
+        if (_firewallManager is IUnmanagedFirewall unmanaged)
+        {
+            // Nothing would be applied: say so rather than flipping Firewall.RuleEnabled and reporting success.
+            return Error(request, unmanaged.NotManagedReason);
+        }
+
         var configuration = await _configManager.LoadAsync();
         configuration.Firewall.RuleEnabled = true;
         await _configManager.SaveAsync(configuration);
@@ -616,6 +658,11 @@ public sealed class ProxyWorker : BackgroundService
 
     private async Task<IpcMessage> HandleRemoveFirewallRuleAsync(IpcMessage request)
     {
+        if (_firewallManager is IUnmanagedFirewall unmanaged)
+        {
+            return Error(request, unmanaged.NotManagedReason);
+        }
+
         var configuration = await _configManager.LoadAsync();
         configuration.Firewall.RuleEnabled = false;
         await _configManager.SaveAsync(configuration);
@@ -668,6 +715,157 @@ public sealed class ProxyWorker : BackgroundService
             });
             return JsonResponse(request, IpcMessageTypes.SecurityAuditResponse, audit);
         }
+    }
+
+    private IpcMessage HandleGetBackups(IpcMessage request)
+    {
+        var backups = _configManager.GetBackups()
+            .Select(path => new FileInfo(path))
+            .Where(file => file.Exists)
+            .Select(file => new ConfigurationBackupInfo
+            {
+                Name = file.Name,
+                CreatedAt = file.LastWriteTimeUtc,
+                SizeBytes = file.Length
+            })
+            .ToList();
+        return JsonResponse(request, IpcMessageTypes.BackupsResponse, backups);
+    }
+
+    private async Task<IpcMessage> HandleBackupConfigurationAsync(IpcMessage request)
+    {
+        var path = await _configManager.BackupAsync();
+        return Success(request, $"Configuration backed up as {Path.GetFileName(path)}.");
+    }
+
+    /// <summary>
+    /// Applies a backup through the same path as <see cref="IpcMessageTypes.UpdateConfiguration"/> (validation, a
+    /// backup of the current file, engine restart when needed, rollback on failure). Only a file name from the backup
+    /// folder is accepted: the service runs privileged and must not be made to read arbitrary files.
+    /// </summary>
+    private async Task<IpcMessage> HandleRestoreConfigurationAsync(IpcMessage request)
+    {
+        var name = request.Payload?.Trim();
+        if (string.IsNullOrEmpty(name) || name != Path.GetFileName(name) || !name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            return Error(request, "Name a backup file from the backup list (a file name such as config_backup_20261116_101500_000.json, no folder).");
+        }
+
+        var match = _configManager.GetBackups().FirstOrDefault(path => string.Equals(Path.GetFileName(path), name, StringComparison.Ordinal));
+        if (match is null)
+        {
+            return Error(request, $"No backup named {name} exists.");
+        }
+
+        string normalized;
+        try
+        {
+            var json = await File.ReadAllTextAsync(match);
+            var configuration = JsonSerializer.Deserialize<ProxyConfiguration>(json, TolerantReadOptions)
+                                ?? throw new JsonException("The backup holds no configuration.");
+            using var document = JsonDocument.Parse(json);
+            if (!(document.RootElement.TryGetProperty("clientAccess", out var access) && access.ValueKind == JsonValueKind.Object &&
+                  access.TryGetProperty("mode", out _)))
+            {
+                // PX-03, as for a file being loaded: no stated mode means AllowList.
+                configuration.ClientAccess ??= new ClientAccessSettings();
+                configuration.ClientAccess.Mode = ClientAccessMode.AllowList;
+            }
+
+            normalized = JsonSerializer.Serialize(configuration, _jsonOptions);
+        }
+        catch (JsonException ex)
+        {
+            return Error(request, $"The backup {name} cannot be read: {ex.Message}");
+        }
+
+        var result = await HandleUpdateConfigurationAsync(new IpcMessage
+        {
+            Type = IpcMessageTypes.UpdateConfiguration,
+            CorrelationId = request.CorrelationId,
+            Payload = normalized,
+            ClientIdentity = request.ClientIdentity
+        });
+
+        if (result.Type == IpcMessageTypes.Success)
+        {
+            _logger.LogInformation("Configuration restored from backup {Backup}.", name);
+            return Success(request, $"Configuration restored from {name}. {result.Payload}");
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The upstream proxy, with its password protected here by the service's own data protector (DPAPI on Windows,
+    /// the AES-GCM key file on Linux/macOS). A management client then never needs the protection key, which on Unix
+    /// only the service account can read.
+    /// </summary>
+    private async Task<IpcMessage> HandleUpdateUpstreamProxyAsync(IpcMessage request)
+    {
+        UpstreamProxyUpdate? update;
+        try
+        {
+            update = string.IsNullOrWhiteSpace(request.Payload) ? null : JsonSerializer.Deserialize<UpstreamProxyUpdate>(request.Payload, TolerantReadOptions);
+        }
+        catch (JsonException)
+        {
+            update = null;
+        }
+
+        if (update is null)
+        {
+            return Error(request, "The upstream proxy payload is invalid.");
+        }
+
+        ProxyConfiguration configuration;
+        try
+        {
+            configuration = await _configManager.LoadAsync();
+        }
+        catch (ConfigurationUnreadableException ex)
+        {
+            return Error(request, $"config.json cannot be read ({ex.Message}); apply or restore a complete configuration first.");
+        }
+
+        configuration.UpstreamProxy ??= new UpstreamProxySettings();
+        var upstream = configuration.UpstreamProxy;
+        upstream.Mode = update.Mode;
+        if (update.Mode == UpstreamProxyMode.Direct)
+        {
+            upstream.Host = null;
+            upstream.Username = null;
+            upstream.ProtectedPassword = null;
+        }
+        else
+        {
+            upstream.Host = update.Host;
+            upstream.Port = update.Port;
+            upstream.Username = string.IsNullOrWhiteSpace(update.Username) ? null : update.Username;
+            if (!update.KeepPassword)
+            {
+                if (string.IsNullOrEmpty(update.Password))
+                {
+                    upstream.ProtectedPassword = null;
+                }
+                else if (_dataProtector is null)
+                {
+                    return Error(request, "The service has no data protector; the password was not changed.");
+                }
+                else
+                {
+                    upstream.ProtectedPassword = _dataProtector.Protect(update.Password);
+                }
+            }
+        }
+
+        return await HandleUpdateConfigurationAsync(new IpcMessage
+        {
+            Type = IpcMessageTypes.UpdateConfiguration,
+            CorrelationId = request.CorrelationId,
+            Payload = JsonSerializer.Serialize(configuration, _jsonOptions),
+            ClientIdentity = request.ClientIdentity
+        });
     }
 
     // Called by the supervisor under the gate, with the configuration it has just loaded from the file.

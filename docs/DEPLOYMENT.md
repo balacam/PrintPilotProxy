@@ -1,6 +1,6 @@
 # Deployment Guide
 
-This document details the installation, upgrade, and uninstallation procedures for PrintPilotProxy.
+This document details the installation, upgrade, and uninstallation procedures for PrintPilotProxy on Windows. Linux and macOS: [LINUX.md](LINUX.md).
 
 ## 1. Installation
 

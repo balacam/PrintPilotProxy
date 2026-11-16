@@ -130,6 +130,13 @@ public sealed class FirewallStatus
 
     /// <summary>Any error message.</summary>
     public string? ErrorMessage { get; set; }
+
+    /// <summary>
+    /// False when the service does not manage the operating-system firewall on this platform (Linux, macOS): the
+    /// administrator opens the ports with the platform's own tools. Additive and nullable: a Windows service and older
+    /// services leave it null, which means "managed".
+    /// </summary>
+    public bool? Managed { get; set; }
 }
 
 /// <summary>

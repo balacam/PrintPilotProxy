@@ -28,9 +28,10 @@ The solution targets .NET 10 (LTS); the .NET 10 SDK is required.
 `deploy/pack.ps1 -Version x.y.z` overrides all of them together. Keep it three numeric parts.
 
 ## Packaging
-The official releases are packaged in two formats:
+The official releases are packaged in these formats:
 1. **Windows Installer (.msi)**: Handled by the `PrintPilotProxy.Installer` project (WiX Toolset).
 2. **Portable ZIP Archive**: Contains the published binaries for App, Cli, and Service.
+3. **Linux and macOS archives** (`PrintPilotProxy-<version>-<rid>.tar.gz` for `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`): Service and CLI, self-contained single-file, with the install scripts. Built by `deploy/pack-unix.ps1`; see [LINUX.md](LINUX.md#building-the-archives).
 
 To publish the self-contained binaries:
 ```bash
@@ -39,9 +40,14 @@ dotnet publish src/PrintPilotProxy.Service -c Release -r win-x64 --self-containe
 dotnet publish src/PrintPilotProxy.Cli -c Release -r win-x64 --self-contained true -o publish/Cli
 ```
 
-`deploy/pack.ps1` does the whole release: single-file self-contained publishes into `publish\staging\{App,Service,Cli}`,
-the MSI, the portable ZIP and `SHA256SUMS.txt`. It is the only path that writes release artifacts into `publish\`
-(it passes `-p:OutputPath=<repo>\publish\` to the installer build).
+The Service and CLI also publish for the other platforms from the same source (one `net10.0` target), e.g.
+`dotnet publish src/PrintPilotProxy.Service -c Release -r linux-x64 --self-contained true -o <folder>`. Neither output
+contains desktop libraries (only the 16-20 KB `WindowsBase.dll`/`System.Drawing.dll` type-forwarding facades that every
+.NET runtime ships).
+
+`deploy/pack.ps1` does the whole Windows release: single-file self-contained publishes into `publish\staging\{App,Service,Cli}`,
+the MSI, the portable ZIP and `SHA256SUMS.txt`. (It passes `-p:OutputPath=<repo>\publish\` to the installer build, and it deletes the files in `publish\` first.)
+`deploy/pack-unix.ps1`, run afterwards, adds the Unix archives and `SHA256SUMS-unix.txt` and touches nothing else there.
 
 `PrintPilotProxy.sln` lists the installer project but does not build it (it has no `Build.0` entry in any solution
 configuration), so `dotnet build PrintPilotProxy.sln` works on a fresh clone without `publish\staging` and never

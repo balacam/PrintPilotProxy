@@ -16,17 +16,17 @@ PrintPilotProxy solves this problem by acting as a controlled intermediary. It s
 
 ## Architecture Summary
 The project is built on .NET 10 (LTS) and consists of cleanly separated layers:
-- **Service**: A headless Windows Service (`PrintPilotProxy.Service`) that hosts the proxy engine.
+- **Service**: The headless service host (`PrintPilotProxy.Service`): a Windows Service, a systemd unit on Linux, a launchd daemon on macOS. One cross-platform `net10.0` project.
 - **Proxy**: The proxy engine implementation (`PrintPilotProxy.Proxy`) wrapping Unobtanium Web Proxy.
 - **Core**: Platform-agnostic domain models, interfaces, and business logic (`PrintPilotProxy.Core`).
 - **Infrastructure**: Platform-specific implementations for I/O, IPC, and security (`PrintPilotProxy.Infrastructure`).
-- **App**: A WPF-based graphical management interface (`PrintPilotProxy.App`).
-- **Cli**: A command-line tool for headless configuration (`PrintPilotProxy.Cli`).
+- **App**: A WPF-based graphical management interface (`PrintPilotProxy.App`), Windows only.
+- **Cli**: The full command-line management tool (`PrintPilotProxy.Cli`; `printpilotproxy` on Linux/macOS), everything the App can do through the management channel. Reference: `docs/CLI.md`.
 
 ## Runtime & Communication Model
 1. **Client to Proxy (Tunneling)**: Clients connect to the proxy via TCP (default port 3128) and issue HTTP CONNECT requests.
 2. **Auto-Discovery**: Clients use UDP broadcasts on port 37421.
-3. **IPC (Inter-Process Communication)**: The Management App (`PrintPilotProxy.App`) communicates with the background Windows Service (`PrintPilotProxy.Service`) using Named Pipes to read status and update configurations without requiring manual file edits.
+3. **IPC (Inter-Process Communication)**: The Management App and the CLI talk to the service over its local management channel to read status and update configurations: a named pipe on Windows, a Unix domain socket on Linux/macOS (same JSON protocol).
 
 ## Security Model Overview
 The proxy operates on a "deny-by-default" principle:
@@ -37,13 +37,13 @@ The proxy operates on a "deny-by-default" principle:
 - **No Interception**: The proxy does NOT perform SSL/TLS decryption.
 
 ## Important Implementation Notes
-- Configuration is stored locally at `C:\ProgramData\PrintPilotProxy\config.json`.
-- The root certificate for the underlying Unobtanium engine is stored in `C:\ProgramData\PrintPilotProxy\rootCert.pfx` (used for engine initialization, though MITM is disabled). Its folder comes from `IPlatformPathProvider.ConfigurationDirectory`; `WindowsPathProvider` resolves `C:\ProgramData\PrintPilotProxy` from CommonApplicationData. Tests pass a temporary provider and must never create the real folder.
+- Configuration is stored locally at `C:\ProgramData\PrintPilotProxy\config.json` (Windows), `/etc/printpilotproxy/config.json` (Linux), `/Library/Application Support/PrintPilotProxy/config.json` (macOS). `InfrastructureServiceExtensions.AddInfrastructureServices` picks the platform implementation set at run time (`WindowsPathProvider`/`UnixPathProvider`, DPAPI/`FileKeyDataProtector`, SCM/systemd/launchd, Windows Firewall/`UnmanagedFirewallManager`, named pipe/Unix socket).
+- The root certificate for the underlying Unobtanium engine is stored in `C:\ProgramData\PrintPilotProxy\rootCert.pfx` (used for engine initialization, though MITM is disabled). Its folder comes from `IPlatformPathProvider.EngineDirectory` (the configuration folder on Windows, the state folder `/var/lib/printpilotproxy` on Linux); `WindowsPathProvider` resolves `C:\ProgramData\PrintPilotProxy` from CommonApplicationData. Tests pass a temporary provider and must never create the real folder.
 - The service supervises the engine (`ProxySupervisor`): unlimited retries with capped backoff while the proxy should run and `AutoRestartOnFailure` is true, listener rebinding after IP address changes in `Auto`/`SpecificAdapter` mode, and a `StopProxy` is never undone. See `docs/ARCHITECTURE.md`.
 - The version lives only in `Directory.Build.props`; the installer derives its version and file name from it. The solution build skips the installer; only `deploy/pack.ps1` writes release artifacts into `publish\`.
-- The service manages two inbound firewall rules for its executable: TCP on the listener port and UDP 37421 (discovery), every profile.
+- On Windows the service manages two inbound firewall rules for its executable: TCP on the listener port and UDP 37421 (discovery), every profile. On Linux/macOS it does not manage the firewall (`UnmanagedFirewallManager`); `docs/LINUX.md` has the ufw/firewalld/nftables commands.
 - `Logging.MinimumLevel` applies without a restart; per-connection diagnostics are Debug.
-- Core targets `net10.0`, not .NET Standard (the Service, App and App tests target `net10.0-windows`). The host and WPF management app are Windows-specific; a Linux/systemd deployment is not implemented here.
+- Core, Proxy, Infrastructure, Service, Cli and their tests target `net10.0`; only the App and App tests target `net10.0-windows`. Linux/macOS deployment: `deploy/linux`, `deploy/macos`, `deploy/pack-unix.ps1`, `docs/LINUX.md`. Linux runtime behaviour was verified in a container (not on a systemd host); macOS is compiled and unit-tested only.
 - **Build & Test Ambiguity (MSB1011)**: The repository contains both `PrintPilotProxy.sln` and `PrintPilotProxy.slnx`. Developers and AI assistants must explicitly target `PrintPilotProxy.sln` (e.g., `dotnet build PrintPilotProxy.sln` and `dotnet test PrintPilotProxy.sln`) to avoid MSBuild error `MSB1011`.
 
 
@@ -52,6 +52,8 @@ The proxy operates on a "deny-by-default" principle:
 - `docs/AGENT_CONTEXT.md` - Actual defaults, management privileges, limits and cross-repository boundaries.
 
 - `docs/ARCHITECTURE.md` - System overview, component breakdown, engine details.
+- `docs/LINUX.md` - Linux and macOS installation, headless server walkthrough, firewall commands.
+- `docs/CLI.md` - Command-line reference (generated from the built-in help).
 - `docs/COMMUNICATION.md` - Protocols (HTTP CONNECT, UDP Discovery, IPC, PrintPilot integration).
 - `docs/SECURITY.md` - Security model, threat model, authentication details.
 - `docs/CONFIGURATION.md` - Schema and properties of `config.json`.

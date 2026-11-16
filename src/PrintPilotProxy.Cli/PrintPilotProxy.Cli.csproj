@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>PrintPilotProxy.Cli</RootNamespace>
-    <Description>Cross-platform CLI for PrintPilotProxy (minimal v1).</Description>
+    <Description>Cross-platform command-line management tool for PrintPilotProxy (Windows, Linux, macOS).</Description>
   </PropertyGroup>
 
   <ItemGroup>

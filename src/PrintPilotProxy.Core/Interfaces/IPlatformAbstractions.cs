@@ -85,6 +85,23 @@ public interface IPlatformPathProvider
     /// <summary>Configuration file path.</summary>
     string ConfigurationFilePath { get; }
 
+    /// <summary>
+    /// Folder for files the proxy engine library keeps for itself (its unused root certificate). Windows keeps it next
+    /// to config.json, as every earlier release did; Linux and macOS keep it in the state folder, because the
+    /// configuration folder there is not meant for runtime files. The default keeps existing implementations unchanged.
+    /// </summary>
+    string EngineDirectory => ConfigurationDirectory;
+
     /// <summary>Ensures all required directories exist.</summary>
     void EnsureDirectoriesExist();
+}
+
+/// <summary>
+/// Implemented by a firewall manager that does not manage the operating-system firewall (Linux, macOS). The service
+/// then reports the firewall as "not managed" instead of pretending that a rule was applied.
+/// </summary>
+public interface IUnmanagedFirewall
+{
+    /// <summary>Why the firewall is not managed and where the manual steps are documented.</summary>
+    string NotManagedReason { get; }
 }

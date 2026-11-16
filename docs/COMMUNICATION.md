@@ -26,11 +26,11 @@ PrintPilot clients can automatically discover the proxy on the local network wit
   3. The Service validates the payload.
   4. The Service responds directly to the client's UDP port with its current active TCP proxy listener endpoint (IP and Port).
 
-## 3. Inter-Process Communication (App <-> Service)
-Because the background Windows Service runs under a different security context (e.g., `LocalSystem`) than the user-facing Management App, they communicate via Inter-Process Communication (IPC).
+## 3. Inter-Process Communication (App/CLI <-> Service)
+Because the background service runs under a different security context (`LocalSystem` on Windows, the `printpilotproxy` account on Linux/macOS) than the Management App or the command-line tool, they communicate via Inter-Process Communication (IPC).
 
-- **Transport**: Named Pipes (`NamedPipeIpcClient`).
-- **Pipe Name**: Internally managed by the Infrastructure layer.
+- **Transport**: Windows: the named pipe `\\.\pipe\PrintPilotProxy` (`NamedPipeIpcServer` / `NamedPipeIpcClient`). Linux: the Unix domain socket `/run/printpilotproxy/management.sock`; macOS: `/Library/Application Support/PrintPilotProxy/run/management.sock` (`UnixSocketIpcServer` / `UnixSocketIpcClient`; `PRINTPILOTPROXY_SOCKET` overrides the path). `LocalIpcClient.CreateForCurrentPlatform()` picks the transport.
+- **Framing**: one JSON `IpcMessage` per line (UTF-8, newline-terminated), at most 1,048,576 characters, a connection closed after 60 s without a message, at most 32 concurrent connections. Both transports run the same loop (`IpcConnectionHandler`), and the server always replaces the `clientIdentity` a client sends with the identity the transport reports (pipe impersonation on Windows, SO_PEERCRED / LOCAL_PEERCRED on Unix).
 - **Payload Format**: JSON serialized `IpcMessage` objects.
 - **Message Types**:
   - `GetStatus` / `StatusResponse`: Retrieves metrics (connections, uptime) and, since the supervision work, the additive fields `desiredRunning`, `startRetryPending`, `failedStartAttempts`, `nextStartAttempt`, `lastStartError` and `configurationError` (all nullable; clients that do not know them ignore them). `totalBytesTransferred` counts plain-HTTP response bodies only, not tunnel traffic.
@@ -40,6 +40,11 @@ Because the background Windows Service runs under a different security context (
   - `StartProxy` / `StopProxy` / `RestartProxy`: Engine lifecycle commands.
   - `GetRecentRequests`: Retrieves a buffer of the last 1000 HTTP connections for the UI log viewer.
   - `GetSecurityAudit`: Invokes the core security auditor.
+  - `GetBackups` / `BackupsResponse` (read-only): the configuration backups as `name`, `createdAt`, `sizeBytes`.
+  - `BackupConfiguration`: copies config.json into the backup folder; the answer names the file.
+  - `RestoreConfiguration`: payload is a backup file name from `GetBackups` (no folder, ends in `.json`); it is applied through the `UpdateConfiguration` path (validation, pre-change backup, restart if needed, rollback on failure).
+  - `UpdateUpstreamProxy`: payload `{mode, host, port, username, password, keepPassword}`. The service encrypts `password` with its own data protector and applies the configuration as `UpdateConfiguration` does, so no client needs the protection key (on Linux/macOS only the service account can read it).
+  - `StatusResponse` also carries `discoveryRunning`, `discoveryPort` and `platform`; `FirewallStatusResponse` carries `managed: false` where the service does not manage the firewall (Linux, macOS). All of these are additive: older clients ignore them, and an older service answers the new requests with "Unknown management request."
 
 ## 4. PrintPilot Client Integration
 

@@ -9,7 +9,8 @@ namespace PrintPilotProxy.Infrastructure.Platform;
 /// <summary>
 /// Restricts a file or folder that holds secrets (the configuration with its protected upstream password, and its
 /// backups) to SYSTEM and Administrators. Inheritance is cut and every existing entry, including legacy explicit
-/// ones, is dropped, so a previously broad "Users" grant cannot survive.
+/// ones, is dropped, so a previously broad "Users" grant cannot survive. On Linux and macOS the equivalent is mode
+/// 0600 (file) or 0700 (folder) for the owner, which is the service account.
 /// </summary>
 public static class PrivateFileAcl
 {
@@ -17,7 +18,15 @@ public static class PrivateFileAcl
     {
         if (!OperatingSystem.IsWindows())
         {
-            return false;
+            try
+            {
+                return UnixFilePermissions.RestrictFile(path);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning(ex, "Could not restrict access to {Path}; it keeps its current mode.", path);
+                return false;
+            }
         }
 
         try

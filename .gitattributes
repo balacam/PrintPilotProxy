@@ -1,2 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Files that run on Linux/macOS must keep LF line endings in every checkout (a CRLF shebang line breaks the script,
+# and systemd/launchd reject or misread CRLF unit files).
+*.sh text eol=lf
+deploy/linux/* text eol=lf
+deploy/macos/* text eol=lf
