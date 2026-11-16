@@ -4,6 +4,8 @@
 
 Source `154a97a`: the distinction between fresh allow-list defaults and model defaults, shared HMAC identity limits, console-user management policy, advisory MaxConnections and Windows/net8.0 scope were checked. See [AGENT_CONTEXT](docs/AGENT_CONTEXT.md) and the [decision report](docs/archive/CODE_REVIEW_2026-10-25_TR.md). All 297 tests and the NuGet scan passed; live network/firewall/load were not tested. Only Markdown changed. The previous record below is historical, not a guarantee of present completeness.
 
+Update 2026-11-16 (uncommitted phase 1 work): the "net8.0 scope" above is superseded; the solution targets .NET 10. Engine supervision, address-change rebinding and the test path seams are documented in `docs/ARCHITECTURE.md`, `docs/CONFIGURATION.md` and `docs/TESTING.md`.
+
 ## Historical audit record
 
 ## Executive Summary

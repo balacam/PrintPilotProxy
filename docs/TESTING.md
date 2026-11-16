@@ -9,6 +9,8 @@ To execute all test suites across the solution, use the .NET CLI targeting the s
 dotnet test PrintPilotProxy.sln
 ```
 
+`scripts/verify.ps1` runs restore, Release build and tests in one go; see [DEVELOPMENT.md](DEVELOPMENT.md#pre-push-verification).
+
 > [!IMPORTANT]
 > **AI & Developer Note (MSB1011 Ambiguity)**:
 > You must explicitly specify `PrintPilotProxy.sln` (e.g., `dotnet test PrintPilotProxy.sln`). Because the directory contains both `PrintPilotProxy.sln` and `PrintPilotProxy.slnx`, running bare `dotnet test` will fail with MSBuild error `MSB1011: Specify which project or solution file to use`.
@@ -23,7 +25,7 @@ dotnet test tests/PrintPilotProxy.Core.Tests/PrintPilotProxy.Core.Tests.csproj
 # Proxy Engine & ACL Tests
 dotnet test tests/PrintPilotProxy.Proxy.Tests/PrintPilotProxy.Proxy.Tests.csproj
 
-# Infrastructure, HMAC, IPC & Network Tests
+# Infrastructure, HMAC, IPC, supervision & Network Tests
 dotnet test tests/PrintPilotProxy.Infrastructure.Tests/PrintPilotProxy.Infrastructure.Tests.csproj
 
 # WPF Management App & ViewModel Tests
@@ -33,6 +35,24 @@ dotnet test tests/PrintPilotProxy.App.Tests/PrintPilotProxy.App.Tests.csproj
 ## Test Suite Coverage
 - **`PrintPilotProxy.Core.Tests`**: Validates configuration models, CIDR / IP ACL parsing, configuration validation, and security auditing rules.
 - **`PrintPilotProxy.Proxy.Tests`**: Validates Unobtanium proxy engine lifecycle, connection tunneling, and client/port ACL enforcement.
-- **`PrintPilotProxy.Infrastructure.Tests`**: Validates zero-touch HMAC authentication (clock skew, replay, signature mismatch), named pipe IPC security, DPAPI data protection, and UDP discovery rate limiting.
+  - `Contract/ProxyEngineContractTests.cs` is written against `IProxyEngine` only and runs real sockets on loopback with OS-assigned ports and a local TCP echo server as the destination: CONNECT tunnels bytes both ways, client not in the allow list gets 403, a disallowed destination port gets 403, a missing header with authentication required gets 407 with the exact `Proxy-Authenticate: PrintPilot-HMAC realm="PrintPilotProxy"` challenge, a valid `PrintPilot-HMAC` header tunnels, a replayed nonce gets 407, stopping closes the listeners, the status reports the listening addresses, and `RefreshListenersAsync` rebinds only changed addresses in `Auto` mode while a tunnel on an unchanged address keeps working. `UnobtaniumProxyEngineContractTests` runs it against the current engine; another engine implementation derives from the same base class and implements `CreateEngine`.
+- **`PrintPilotProxy.Infrastructure.Tests`**: Validates zero-touch HMAC authentication (clock skew, replay, signature mismatch), named pipe IPC security, DPAPI data protection, UDP discovery rate limiting, and `ProxySupervisor` (unlimited retries with capped backoff, single attempt when `AutoRestartOnFailure` is off, configuration reload per attempt, a deliberate stop never undone, restart of a dead engine or discovery, gate serialisation).
 - **`PrintPilotProxy.App.Tests`**: Validates WPF MVVM view models, log parsing, and navigation routes. Note that tests involving WPF views require a Windows STA (Single-Threaded Apartment) thread.
 
+## Tests never write to ProgramData
+The engine writes a root certificate file on every start and the App writes a navigation diagnostic log. Tests route
+both to a per-run folder under `%TEMP%` (`TestPaths` in the Proxy tests, `TestEnvironment` in the App tests), so a full
+test run does not create `C:\ProgramData\PrintPilotProxy`. Keep it that way: pass a temporary `IPlatformPathProvider`
+when a test constructs the engine.
+
+## Soak / load test (opt-in)
+`Soak_ManyConcurrentTunnels_AllEchoCorrectly` opens 200 concurrent tunnels and echoes 32 KiB through each five times.
+It is skipped in the default run and only runs when `PRINTPILOT_RUN_SOAK=1` is set:
+
+```powershell
+$env:PRINTPILOT_RUN_SOAK = '1'
+dotnet test tests/PrintPilotProxy.Proxy.Tests/PrintPilotProxy.Proxy.Tests.csproj -c Release --filter Category=Soak
+Remove-Item Env:PRINTPILOT_RUN_SOAK
+```
+
+It runs on loopback only and does not measure a real network, an upstream proxy or long-term memory behaviour.

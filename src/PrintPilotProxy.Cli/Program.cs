@@ -39,7 +39,7 @@ public class Program
                 await SendManagementCommandAsync(IpcMessageTypes.GetStatus);
                 break;
             case "validate":
-                ValidateConfiguration(args.Length > 1 ? args[1] : @"C:\ProgramData\PrintPilotProxy\config.json");
+                ValidateConfiguration(args.Length > 1 ? args[1] : new PrintPilotProxy.Infrastructure.Platform.WindowsPathProvider().ConfigurationFilePath);
                 break;
             case "version":
                 Console.WriteLine($"PrintPilotProxy Version {typeof(Program).Assembly.GetName().Version}");

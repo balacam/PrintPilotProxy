@@ -11,25 +11,42 @@ namespace PrintPilotProxy.App.Services;
 /// </summary>
 public static class DiagnosticLogger
 {
+    private const string LogFileName = "app_navigation_debug.log";
     private static readonly object _lock = new();
     private static string? _logFilePath;
+    private static string? _logDirectoryOverride;
+
+    /// <summary>
+    /// Sends the log to another folder. Tests call this before anything logs, so a test run never creates the
+    /// product's ProgramData folder; the app itself never calls it.
+    /// </summary>
+    public static void UseLogDirectory(string directory)
+    {
+        lock (_lock)
+        {
+            _logDirectoryOverride = directory;
+            _logFilePath = null;
+        }
+    }
 
     public static string LogFilePath
     {
         get
         {
-            if (_logFilePath == null)
+            lock (_lock)
             {
-                var dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                    "PrintPilotProxy", "logs");
-                if (!Directory.Exists(dir))
+                if (_logFilePath == null)
                 {
-                    try { Directory.CreateDirectory(dir); } catch { }
+                    var dir = _logDirectoryOverride
+                              ?? new PrintPilotProxy.Infrastructure.Platform.WindowsPathProvider().LogDirectory;
+                    if (!Directory.Exists(dir))
+                    {
+                        try { Directory.CreateDirectory(dir); } catch { }
+                    }
+                    _logFilePath = Path.Combine(dir, LogFileName);
                 }
-                _logFilePath = Path.Combine(dir, "app_navigation_debug.log");
+                return _logFilePath;
             }
-            return _logFilePath;
         }
     }
 

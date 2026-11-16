@@ -1,6 +1,6 @@
 # PrintPilotProxy
 
-Secure forward HTTP CONNECT proxy for PrintPilot clients on restricted networks (hospitals, banks, intranets). .NET 8, Windows Service + WPF management app. Read `PROJECT_CONTEXT.md` first, then `docs/` (`ARCHITECTURE.md`, `SECURITY.md`, `COMMUNICATION.md`).
+Secure forward HTTP CONNECT proxy for PrintPilot clients on restricted networks (hospitals, banks, intranets). .NET 10 (LTS), Windows Service + WPF management app. Read `PROJECT_CONTEXT.md` first, then `docs/` (`ARCHITECTURE.md`, `SECURITY.md`, `COMMUNICATION.md`).
 
 ## Commands
 
@@ -11,7 +11,7 @@ dotnet build PrintPilotProxy.sln --configuration Release --no-restore
 dotnet test PrintPilotProxy.sln --configuration Release --no-build
 ```
 
-There is no CI in this repo (the workflow was removed on 2026-10-18 because GitHub Actions did not start on this account); run the commands above locally before pushing. Packaging and release: `docs/BUILD.md`, `RELEASE.md`, `src/PrintPilotProxy.Installer`.
+There is no CI in this repo (the workflow was removed on 2026-10-18 because GitHub Actions did not start on this account); run the commands above locally before pushing (`scripts/verify.ps1` runs all three; `scripts/hooks/pre-push` is an opt-in sample hook, see `docs/DEVELOPMENT.md`). Tests must not write to `C:\ProgramData\PrintPilotProxy`: give the engine a temporary `IPlatformPathProvider`. Packaging and release: `docs/BUILD.md`, `RELEASE.md`, `src/PrintPilotProxy.Installer`.
 
 ## Layout
 

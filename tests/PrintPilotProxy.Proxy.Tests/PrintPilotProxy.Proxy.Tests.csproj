@@ -17,6 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PrintPilotProxy.Core\PrintPilotProxy.Core.csproj" />
     <ProjectReference Include="..\..\src\PrintPilotProxy.Proxy\PrintPilotProxy.Proxy.csproj" />
+    <!-- The engine contract tests authenticate with the real PrintPilot-HMAC implementation. -->
+    <ProjectReference Include="..\..\src\PrintPilotProxy.Infrastructure\PrintPilotProxy.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

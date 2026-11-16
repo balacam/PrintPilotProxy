@@ -20,6 +20,13 @@ dotnet build PrintPilotProxy.sln -c Release
 > Always specify `PrintPilotProxy.sln` when invoking `dotnet build`, `dotnet test`, or `dotnet restore`. Because the repository contains both `PrintPilotProxy.sln` and `PrintPilotProxy.slnx`, invoking bare `dotnet build` without a target file will trigger MSBuild error `MSB1011: Specify which project or solution file to use`.
 
 
+The solution targets .NET 10 (LTS); the .NET 10 SDK is required.
+
+## Version
+`Directory.Build.props` holds the only version number (`<Version>`). Assembly and file versions, the MSI
+`ProductVersion` and the MSI file name (`PrintPilotProxy-<Version>-x64.msi`) are all derived from it, and
+`deploy/pack.ps1 -Version x.y.z` overrides all of them together. Keep it three numeric parts.
+
 ## Packaging
 The official releases are packaged in two formats:
 1. **Windows Installer (.msi)**: Handled by the `PrintPilotProxy.Installer` project (WiX Toolset).
@@ -31,3 +38,13 @@ dotnet publish src/PrintPilotProxy.App -c Release -r win-x64 --self-contained tr
 dotnet publish src/PrintPilotProxy.Service -c Release -r win-x64 --self-contained true -o publish/Service
 dotnet publish src/PrintPilotProxy.Cli -c Release -r win-x64 --self-contained true -o publish/Cli
 ```
+
+`deploy/pack.ps1` does the whole release: single-file self-contained publishes into `publish\staging\{App,Service,Cli}`,
+the MSI, the portable ZIP and `SHA256SUMS.txt`. The installer packages `publish\staging` by default; pass
+`-p:StagingDir=<folder>` to package another publish output. Building `PrintPilotProxy.sln` also builds the installer,
+so it needs a populated `publish\staging` and writes `publish\PrintPilotProxy-<Version>-x64.msi`.
+
+`src/PrintPilotProxy.Installer/Components.wxs` lists the native WPF libraries that a single-file publish leaves next to
+`PrintPilotProxy.App.exe` (`D3DCompiler_47_cor3.dll`, `PenImc_cor3.dll`, `PresentationNative_cor3.dll`,
+`vcruntime140_cor3.dll`, `wpfgfx_cor3.dll`; unchanged on .NET 10). After a runtime upgrade, compare that list with a
+fresh publish of the App.

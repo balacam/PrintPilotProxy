@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using PrintPilotProxy.Core.Constants;
 using PrintPilotProxy.Core.Interfaces;
 using PrintPilotProxy.Core.Models;
+using PrintPilotProxy.Infrastructure.Hosting;
 using IConfigurationManager = PrintPilotProxy.Core.Interfaces.IConfigurationManager;
 
 namespace PrintPilotProxy.Service;
@@ -12,7 +13,6 @@ namespace PrintPilotProxy.Service;
 /// <summary>Hosts the proxy engine and its local named-pipe management API.</summary>
 public sealed class ProxyWorker : BackgroundService
 {
-    private const int MaximumAutomaticRecoveryAttempts = 3;
     private readonly ILogger<ProxyWorker> _logger;
     private readonly IProxyEngine _proxyEngine;
     private readonly IProxyDiscoveryService _discoveryService;
@@ -47,6 +47,9 @@ public sealed class ProxyWorker : BackgroundService
     };
     private volatile bool _requestLoggingEnabled = true;
 
+    // Keeps the engine and discovery in the operator's desired state; shares _mutationGate with the commands above.
+    private readonly ProxySupervisor _supervisor;
+
     public ProxyWorker(
         ILogger<ProxyWorker> logger,
         IProxyEngine proxyEngine,
@@ -60,7 +63,8 @@ public sealed class ProxyWorker : BackgroundService
         IDiagnosticsRunner diagnostics,
         IInternetConnectivityTester internetTester,
         ISecurityAuditor securityAuditor,
-        IIpcSecurityValidator? securityValidator = null)
+        IIpcSecurityValidator? securityValidator = null,
+        INetworkChangeMonitor? networkMonitor = null)
     {
         _logger = logger;
         _proxyEngine = proxyEngine;
@@ -75,6 +79,8 @@ public sealed class ProxyWorker : BackgroundService
         _internetTester = internetTester;
         _securityAuditor = securityAuditor;
         _securityValidator = securityValidator;
+        _supervisor = new ProxySupervisor(
+            _proxyEngine, _discoveryService, _configManager, StartEngineAsync, _mutationGate, _logger, networkMonitor);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -92,11 +98,20 @@ public sealed class ProxyWorker : BackgroundService
 
             if (configuration.Service.AutoStartProxy)
             {
-                await StartConfiguredProxyWithRecoveryAsync(configuration, stoppingToken);
-                await TryStartDiscoveryAsync("Failed to start discovery service. Proxy service remains functional.", stoppingToken);
+                await _mutationGate.WaitAsync(stoppingToken);
+                try
+                {
+                    _supervisor.SetDesiredRunning(true);
+                }
+                finally
+                {
+                    _mutationGate.Release();
+                }
             }
 
-            await Task.Delay(Timeout.InfiniteTimeSpan, stoppingToken);
+            // The supervisor makes the initial start (and every later recovery) in its own passes, so the management
+            // channel above is already answering while a start is being retried, e.g. until DHCP hands out an address.
+            await _supervisor.RunAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -140,38 +155,8 @@ public sealed class ProxyWorker : BackgroundService
             }
 
             await _ipcServer.StopAsync(CancellationToken.None);
+            _supervisor.Dispose();
             _logger.LogInformation("PrintPilotProxy service worker stopped.");
-        }
-    }
-
-    private async Task StartConfiguredProxyWithRecoveryAsync(ProxyConfiguration configuration, CancellationToken cancellationToken)
-    {
-        var attempts = 0;
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            try
-            {
-                await StartEngineAsync(configuration, cancellationToken);
-                return;
-            }
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-            {
-                attempts++;
-                _logger.LogError(ex, "Proxy engine start attempt {Attempt} failed.", attempts);
-
-                if (!configuration.Service.AutoRestartOnFailure || attempts >= MaximumAutomaticRecoveryAttempts)
-                {
-                    _logger.LogError(
-                        "Proxy engine recovery stopped after {AttemptCount} attempt(s). " +
-                        "The Windows Service remains available for local administration.", attempts);
-                    return;
-                }
-
-                var baseDelay = Math.Clamp(configuration.Service.RestartDelaySeconds, 1, 300);
-                var delaySeconds = Math.Min(baseDelay * (1 << (attempts - 1)), 300);
-                _logger.LogWarning("Retrying proxy engine start in {DelaySeconds} seconds.", delaySeconds);
-                await Task.Delay(TimeSpan.FromSeconds(delaySeconds), cancellationToken);
-            }
         }
     }
 
@@ -257,21 +242,26 @@ public sealed class ProxyWorker : BackgroundService
     private IpcMessage HandleGetStatus(IpcMessage request)
         => JsonResponse(request, IpcMessageTypes.StatusResponse, _proxyEngine.GetStatus());
 
+    // The three lifecycle handlers run under _mutationGate (DispatchMutatingAsync), which is what the supervisor's
+    // "caller holds the gate" methods require.
     private async Task<IpcMessage> HandleStartProxyAsync(IpcMessage request)
     {
+        _supervisor.SetDesiredRunning(true);
         var status = _proxyEngine.GetStatus();
         if (status.State is ProxyState.Running or ProxyState.Starting)
         {
             return Success(request, "Proxy is already running.");
         }
 
-        await StartEngineAsync(await _configManager.LoadAsync(), CancellationToken.None);
-        await TryStartDiscoveryAsync("Failed to start discovery service on proxy start.");
+        // A failure is reported to the caller; with AutoRestartOnFailure the supervisor keeps retrying in the background.
+        await _supervisor.StartNowAsync(CancellationToken.None);
         return Success(request, "Proxy started.");
     }
 
     private async Task<IpcMessage> HandleStopProxyAsync(IpcMessage request)
     {
+        // Recorded first: a deliberate stop is never undone by supervision.
+        _supervisor.SetDesiredRunning(false);
         await TryStopDiscoveryAsync("Error stopping discovery service on proxy stop.");
         await _proxyEngine.StopAsync();
         return Success(request, "Proxy stopped.");
@@ -286,8 +276,8 @@ public sealed class ProxyWorker : BackgroundService
             await _proxyEngine.StopAsync();
         }
 
-        await StartEngineAsync(await _configManager.LoadAsync(), CancellationToken.None);
-        await TryStartDiscoveryAsync("Failed to start discovery service on proxy restart.");
+        _supervisor.SetDesiredRunning(true);
+        await _supervisor.StartNowAsync(CancellationToken.None);
         return Success(request, "Proxy restarted.");
     }
 
@@ -380,12 +370,15 @@ public sealed class ProxyWorker : BackgroundService
                 }
             }
 
+            // A proxy that should run but is waiting out a failed start retries at once with the new settings.
+            _supervisor.NotifyConfigurationChanged();
             return Success(request, requiresRestart
                 ? "Configuration applied and proxy restarted."
                 : "Configuration applied.");
         }
         catch (Exception ex)
         {
+            _supervisor.NotifyConfigurationChanged();
             _logger.LogError(ex, "[DIAG] ConfigurationApplyFailed RestoringBackup={BackupPath} Reason={Reason}", backupPath, ex.Message);
             try
             {
@@ -475,19 +468,6 @@ public sealed class ProxyWorker : BackgroundService
 
     private bool IsEngineActive()
         => _proxyEngine.GetStatus().State is ProxyState.Running or ProxyState.Starting or ProxyState.Faulted;
-
-    /// <summary>Discovery is optional: the proxy keeps serving clients that already know its address, so failures are only logged.</summary>
-    private async Task TryStartDiscoveryAsync(string failureMessage, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            await _discoveryService.StartAsync(cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, failureMessage);
-        }
-    }
 
     private async Task TryStopDiscoveryAsync(string failureMessage)
     {

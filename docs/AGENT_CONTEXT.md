@@ -17,4 +17,8 @@ Proxy is optional for PrintPilot/Server outbound Internet access. It does not ow
 
 ## UI and verification
 
-`NetworkSettingsPage` is the live network configuration page; `ProxySettingsPage` is a compatibility stub. Do not implement new controls in the stub. Preserve read-only secret placeholders in exported/IPC configuration. Local tests do not verify a real firewall policy, external SMTP session, enterprise upstream proxy, installation or sustained connection load.
+`NetworkSettingsPage` is the live network configuration page; `ProxySettingsPage` is a compatibility stub. Do not implement new controls in the stub. Preserve read-only secret placeholders in exported/IPC configuration. Local tests do not verify a real firewall policy, external SMTP session, enterprise upstream proxy, installation, a real DHCP/adapter address change or sustained connection load (the soak test is opt-in, see `docs/TESTING.md`).
+
+## Supervision
+
+`ProxySupervisor` (Infrastructure/Hosting) owns the desired state: `AutoStartProxy` at service start, `StartProxy`/`RestartProxy` set "running", `StopProxy` sets "stopped" and is never undone. While "running" it retries failed engine/discovery starts with capped exponential backoff (`RestartDelaySeconds` doubling to 300 s) when `AutoRestartOnFailure` is true, reloading config.json each time, and asks the engine to rebind its listeners (`IProxyEngine.RefreshListenersAsync`) after address changes in `Auto`/`SpecificAdapter` mode. Every pass holds the worker's `_mutationGate`.

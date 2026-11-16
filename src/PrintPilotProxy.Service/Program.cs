@@ -14,13 +14,15 @@ public class Program
     public static void Main(string[] args)
     {
         // The log sink honours the retention, size and level settings from config.json (read once at start).
-        var loggingSettings = ReadLoggingSettings(@"C:\ProgramData\PrintPilotProxy\config.json");
+        // Paths come from the same provider the host registers, so the log and the configuration cannot drift apart.
+        var paths = new PrintPilotProxy.Infrastructure.Platform.WindowsPathProvider();
+        var loggingSettings = ReadLoggingSettings(paths.ConfigurationFilePath);
         var minimumLevel = new LoggingLevelSwitch(Enum.Parse<LogEventLevel>(LoggingPolicy.NormalizeMinimumLevel(loggingSettings)));
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.ControlledBy(minimumLevel)
             .WriteTo.Console()
             .WriteTo.File(
-                @"C:\ProgramData\PrintPilotProxy\logs\service.log",
+                Path.Combine(paths.LogDirectory, "service.log"),
                 rollingInterval: RollingInterval.Day,
                 retainedFileCountLimit: LoggingPolicy.RetainedFileCount(loggingSettings),
                 fileSizeLimitBytes: LoggingPolicy.FileSizeLimitBytes(loggingSettings),

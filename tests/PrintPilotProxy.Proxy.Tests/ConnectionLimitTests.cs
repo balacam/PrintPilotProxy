@@ -41,7 +41,7 @@ public class ConnectionLimitTests
         });
         var protector = new Mock<IDataProtector>();
         protector.Setup(d => d.Unprotect(It.IsAny<string>())).Returns("x");
-        return new UnobtaniumProxyEngine(NullLogger<UnobtaniumProxyEngine>.Instance, acl.Object, discovery.Object, protector.Object);
+        return new UnobtaniumProxyEngine(NullLogger<UnobtaniumProxyEngine>.Instance, acl.Object, discovery.Object, protector.Object, pathProvider: TestPaths.Provider);
     }
 
     private static ProxyConfiguration Config(int proxyPort, int maxConnections) => new()

@@ -2,7 +2,11 @@
   <PropertyGroup>
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <InstallerPlatform>x64</InstallerPlatform>
-    <OutputName>PrintPilotProxy-1.0.1-x64</OutputName>
+    <!-- $(Version) comes from Directory.Build.props (or a -p:Version override), the same value the binaries carry. -->
+    <OutputName>PrintPilotProxy-$(Version)-x64</OutputName>
+    <DefineConstants>$(DefineConstants);ProductVersion=$(Version)</DefineConstants>
+    <!-- Optional: -p:StagingDir=<folder with App, Service, Cli> packages another publish output (default: publish\staging). -->
+    <DefineConstants Condition="'$(StagingDir)' != ''">$(DefineConstants);StagingDir=$(StagingDir)</DefineConstants>
     <OutputType>Package</OutputType>
     <OutputPath>..\..\publish\</OutputPath>
   </PropertyGroup>

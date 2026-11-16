@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Installs PrintPilotProxy v0.9.3
+Installs PrintPilotProxy from an extracted release ZIP (the version is the one the ZIP was built with)
 
 .DESCRIPTION
 This script copies the compiled binaries to Program Files, creates the ProgramData configuration directory,

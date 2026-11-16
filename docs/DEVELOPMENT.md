@@ -3,7 +3,7 @@
 This guide explains how to set up the development environment, build the project, and run it locally.
 
 ## Prerequisites
-- **.NET 8.0 SDK** or later.
+- **.NET 10 SDK** (the solution targets `net10.0` / `net10.0-windows`, .NET 10 LTS).
 - **Visual Studio 2022** (recommended for WPF support) or JetBrains Rider.
 - **Windows 10/11** (required for the WPF App and Windows Service testing).
 
@@ -35,6 +35,26 @@ The App will connect to the running Service via Named Pipes.
 
 ## Running Tests
 Please see [TESTING.md](TESTING.md) for details on running unit and integration tests.
+
+## Pre-push verification
+There is no CI for this repository (GitHub Actions does not start on this account), so verification is local.
+`scripts/verify.ps1` runs `dotnet restore`, a Release `dotnet build` and `dotnet test` for `PrintPilotProxy.sln` and
+exits non-zero on the first failure:
+
+```powershell
+pwsh -File scripts/verify.ps1            # restore, build, test
+pwsh -File scripts/verify.ps1 -SkipTests # restore and build only
+```
+
+`scripts/hooks/pre-push` is a sample git hook that runs the script and blocks the push when it fails. It is not
+enabled by default. To enable it for your clone:
+
+```powershell
+git config core.hooksPath scripts/hooks
+```
+
+Undo with `git config --unset core.hooksPath`; skip it for a single push with `git push --no-verify`. Note that
+building the solution also builds the WiX installer from `publish\staging` (see [BUILD.md](BUILD.md)).
 
 ## Code Style & Guidelines
 - The project follows standard C# naming conventions.

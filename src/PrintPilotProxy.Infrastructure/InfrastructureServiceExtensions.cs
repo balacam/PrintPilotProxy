@@ -21,6 +21,7 @@ namespace PrintPilotProxy.Infrastructure
             services.AddTransient<IPlatformFirewallManager, WindowsFirewallManager>();
             services.AddTransient<IPlatformServiceManager, WindowsServiceManager>();
             services.AddSingleton<INetworkInterfaceDiscovery, WindowsNetworkDiscovery>();
+            services.AddSingleton<INetworkChangeMonitor, NetworkChangeMonitor>();
 
             services.AddTransient<IDiagnosticsRunner, DiagnosticsRunner>();
             services.AddTransient<IInternetConnectivityTester, InternetConnectivityTester>();

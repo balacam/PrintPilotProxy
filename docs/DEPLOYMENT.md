@@ -20,7 +20,7 @@ PrintPilotProxy provides two release options for 64-bit Windows systems (Windows
 5. The installer will automatically:
    * Install application binaries to `C:\Program Files\PrintPilotProxy\`
    * Create application data directories in `C:\ProgramData\PrintPilotProxy\`
-   * Register and start the `PrintPilotProxy` Windows Service automatically
+   * Register and start the `PrintPilotProxy` Windows Service automatically, with service recovery set to restart the service after 60 seconds on the first, second and later failures (failure count reset after one day), the same as `deploy/Install-PrintPilotProxy.ps1`
    * Create a Start Menu shortcut named **PrintPilotProxy** targeting the WPF Administration UI.
 
 **Quiet / Unattended Installation (Sysadmins):**
@@ -38,6 +38,7 @@ For advanced users or portable testing environments:
 **Running the Windows Service manually from Portable Package:**
 ```cmd
 sc.exe create PrintPilotProxy binPath= "C:\path\to\bin\Service\PrintPilotProxy.Service.exe" start= auto
+sc.exe failure PrintPilotProxy reset= 86400 actions= restart/60000/restart/60000/restart/60000
 sc.exe start PrintPilotProxy
 ```
 

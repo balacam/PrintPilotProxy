@@ -25,7 +25,7 @@ public partial class AboutViewModel : ObservableObject
     private string _informationalVersion = "0.5.0";
 
     [ObservableProperty]
-    private string _frameworkDescription = ".NET 8.0";
+    private string _frameworkDescription = ".NET 10.0";
 
     [ObservableProperty]
     private string _osDescription = string.Empty;

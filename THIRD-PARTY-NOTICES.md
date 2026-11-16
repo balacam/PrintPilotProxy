@@ -10,34 +10,42 @@ This project relies on the following third-party dependencies:
   - License: MIT
   - Purpose: MVVM framework for the WPF app
 
-- **Microsoft.Extensions.Hosting** (8.0.1)
+- **Microsoft.Extensions.Hosting** (10.0.14)
   - License: MIT
   - Purpose: .NET hosting
 
-- **Microsoft.Extensions.Hosting.Abstractions** (8.0.1)
+- **Microsoft.Extensions.Hosting.Abstractions** (10.0.14)
   - License: MIT
   - Purpose: .NET hosting abstractions
 
-- **Microsoft.Extensions.DependencyInjection** (8.0.1)
+- **Microsoft.Extensions.DependencyInjection** (10.0.14)
   - License: MIT
   - Purpose: Dependency injection
 
-- **Microsoft.Extensions.Logging.Abstractions** (8.0.2)
+- **Microsoft.Extensions.Logging.Abstractions** (10.0.14)
   - License: MIT
   - Purpose: Logging abstractions
 
-- **Microsoft.Extensions.Hosting.WindowsServices** (8.0.1)
+- **Microsoft.Extensions.Hosting.WindowsServices** (10.0.14)
   - License: MIT
   - Purpose: Windows Service support
 
-- **Serilog.Extensions.Hosting** (8.0.0)
+- **Serilog.Extensions.Hosting** (10.0.0)
   - License: Apache-2.0
   - Purpose: Structured logging
 
-- **Serilog.Sinks.File** (6.0.0)
+- **Serilog.Sinks.File** (7.0.0)
   - License: Apache-2.0
   - Purpose: File logging
 
-- **Serilog.Sinks.Console** (6.0.0)
+- **Serilog.Sinks.Console** (6.1.1)
   - License: Apache-2.0
   - Purpose: Console logging
+
+- **Microsoft.Extensions.Logging.Console** (10.0.14)
+  - License: MIT
+  - Purpose: Console logging for the CLI
+
+- **System.Security.Cryptography.ProtectedData** (10.0.14)
+  - License: MIT
+  - Purpose: DPAPI protection of the stored upstream password

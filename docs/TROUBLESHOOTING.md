@@ -18,6 +18,21 @@ This guide helps diagnose and resolve common issues encountered when running or 
   - **Diagnosis**: The service cannot read/write to `C:\ProgramData\PrintPilotProxy`.
   - **Resolution**: Ensure the `LocalSystem` account (or whichever account the service runs under) has Full Control over the `C:\ProgramData\PrintPilotProxy` directory.
 
+## Service Runs but the Proxy Is Not Listening
+
+**Symptom**: The service is running and the Management App connects, but the dashboard shows the proxy `Faulted` or `Stopped` and clients cannot connect.
+
+- **Possible Cause**: No usable network address yet (DHCP or Wi-Fi came up after the service), or the selected adapter/address is missing.
+  - **Diagnosis**: `service.log` shows `Proxy engine start failed. Retrying in ... s` followed by `Proxy engine start attempt N failed: ...` warnings, e.g. "Automatic listener mode could not find a usable local network address."
+  - **Resolution**: Usually none: with `Service.AutoRestartOnFailure` true the service keeps retrying (delays double up to 5 minutes) and retries at once when an address appears. If the configuration is wrong, fix it in the Management App; the next attempt uses the new settings immediately.
+- **Possible Cause**: `Service.AutoRestartOnFailure` is false, or the proxy was stopped with the Stop command.
+  - **Resolution**: Start the proxy from the Management App (or `PrintPilotProxy.Cli` / IPC `StartProxy`). A deliberate stop is never undone automatically.
+
+**Symptom**: After a DHCP renewal or adapter replug, clients find the proxy by discovery but cannot connect.
+
+- **Diagnosis**: In `Auto` or `SpecificAdapter` mode the service logs `[DIAG] ListenersRefreshed ... Removed=[old] Added=[new]` a few seconds after the change. If the line is missing, check for `ListenerBindFailed` (the new address could not be bound, e.g. the port is taken) — it is retried on the next change and at least every 30 seconds.
+- **Resolution**: `SpecificAddress` mode binds one fixed address and is deliberately not rebound; use `Auto` or `SpecificAdapter` on machines whose address changes.
+
 ## Client Connection Timeout
 
 **Symptom**: PrintPilot clients experience timeouts when attempting to connect to the external SMTP server via the proxy.

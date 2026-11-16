@@ -22,7 +22,10 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
     private readonly INetworkInterfaceDiscovery _networkDiscovery;
     private readonly IProxyAuthenticator? _authenticator;
     private readonly IDataProtector _dataProtector;
+    private readonly string _dataDirectory;
     private ProxyServer? _proxyServer;
+    // Mutated by the lifecycle methods and read by GetStatus from any thread (IPC, discovery): every access takes
+    // lock (_explicitEndPoints), and callers that need to iterate take a snapshot.
     private readonly List<ExplicitProxyEndPoint> _explicitEndPoints = new();
     private ProxyConfiguration? _configuration;
 
@@ -64,13 +67,19 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
         IAccessControlList acl,
         INetworkInterfaceDiscovery networkDiscovery,
         IDataProtector dataProtector,
-        IProxyAuthenticator? authenticator = null)
+        IProxyAuthenticator? authenticator = null,
+        IPlatformPathProvider? pathProvider = null)
     {
         _logger = logger;
         _acl = acl;
         _networkDiscovery = networkDiscovery;
         _dataProtector = dataProtector;
         _authenticator = authenticator;
+        // The engine library insists on a root certificate file even though interception is off. It lives next to
+        // config.json (C:\ProgramData\PrintPilotProxy\rootCert.pfx), not in Program Files. The fallback keeps that
+        // location for hosts that construct the engine without a path provider.
+        _dataDirectory = pathProvider?.ConfigurationDirectory
+                         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PrintPilotProxy");
     }
 
     public async Task StartAsync(ProxyConfiguration configuration, CancellationToken cancellationToken = default)
@@ -96,11 +105,9 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
             // whatever the operator entered.
             _proxyServer.ConnectionTimeOutSeconds = configuration.Listener.ConnectionTimeoutSeconds;
             
-            // Generate and store certificate in ProgramData instead of Program Files
-            var dataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PrintPilotProxy");
-            if (!Directory.Exists(dataFolder)) Directory.CreateDirectory(dataFolder);
+            if (!Directory.Exists(_dataDirectory)) Directory.CreateDirectory(_dataDirectory);
             _proxyServer.CertificateManager.RootCertificateName = "PrintPilotProxyRoot";
-            _proxyServer.CertificateManager.PfxFilePath = Path.Combine(dataFolder, "rootCert.pfx");
+            _proxyServer.CertificateManager.PfxFilePath = Path.Combine(_dataDirectory, "rootCert.pfx");
             _proxyServer.ExceptionFunc = async (exception) =>
             {
                 Interlocked.Increment(ref _totalErrors);
@@ -125,21 +132,22 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
 
             _proxyServer.BeforeRequest += OnBeforeRequest;
             _proxyServer.BeforeResponse += OnBeforeResponse;
-            _explicitEndPoints.Clear();
+            lock (_explicitEndPoints)
+            {
+                _explicitEndPoints.Clear();
+            }
 
             _logger.LogInformation("[DIAG] ProxyStartStarted Mode={ListenerMode} ConfiguredAddress={ListenAddress} Port={Port}",
                 configuration.Listener.Mode, configuration.Listener.ListenAddress, configuration.Listener.Port);
 
             if (configuration.Listener.Mode == ListenerMode.Auto)
             {
-                var ipsEnumerable = await _networkDiscovery.GetUsablePrivateIpAddressesAsync();
-                var ips = ipsEnumerable?.ToList() ?? new List<IPAddress>();
-                
+                var ips = await ResolveAutoAddressesAsync();
                 if (ips.Count == 0)
                 {
                     throw new InvalidOperationException("Automatic listener mode could not find a usable local network address.");
                 }
-                
+
                 foreach (var ip in ips)
                 {
                     AddEndPoint(ip, configuration.Listener.Port);
@@ -177,20 +185,7 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
                     throw new InvalidOperationException("A network adapter must be selected for SpecificAdapter mode.");
                 }
 
-                var selectedAdapter = (await _networkDiscovery.GetInterfacesAsync())
-                    .FirstOrDefault(networkInterface => string.Equals(
-                        networkInterface.Name,
-                        configuration.Listener.AdapterName,
-                        StringComparison.OrdinalIgnoreCase));
-                // Every usable address on the adapter is bound, as in Auto mode. Binding only the first one could leave
-                // the proxy on an IPv6 address alone, because Windows often lists IPv6 first, and IPv4 clients would
-                // then be unable to connect.
-                var selectedAddresses = (selectedAdapter?.Addresses ?? new List<string>())
-                    .Select(addrStr => IPAddress.TryParse(addrStr, out var parsed) ? parsed : null)
-                    .Where(ip => ip != null)
-                    .Select(ip => ip!)
-                    .Distinct()
-                    .ToList();
+                var selectedAddresses = await ResolveAdapterAddressesAsync(configuration.Listener.AdapterName);
                 if (selectedAddresses.Count == 0)
                 {
                     throw new InvalidOperationException("The selected network adapter has no usable assigned IP address.");
@@ -215,8 +210,7 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
             _state = ProxyState.Running;
             _startedAt = DateTimeOffset.UtcNow;
             
-            _logger.LogInformation("[DIAG] ProxyStartSucceeded ListeningOn=[{ListeningEndpoints}]",
-                string.Join(", ", _explicitEndPoints.Select(e => $"{e.IpAddress}:{e.Port}")));
+            _logger.LogInformation("[DIAG] ProxyStartSucceeded ListeningOn=[{ListeningEndpoints}]", DescribeEndPoints(SnapshotEndPoints()));
             _logger.LogInformation("UnobtaniumProxyEngine started on {ListenerMode} mode on port {Port}", configuration.Listener.Mode, configuration.Listener.Port);
         }
         catch (Exception ex)
@@ -262,15 +256,91 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
         }
     }
 
+    public async Task<bool> RefreshListenersAsync(CancellationToken cancellationToken = default)
+    {
+        await _lifecycleLock.WaitAsync(cancellationToken);
+        try
+        {
+            var configuration = _configuration;
+            var server = _proxyServer;
+            if (_state != ProxyState.Running || server is null || configuration is null)
+            {
+                return false;
+            }
+
+            var mode = configuration.Listener.Mode;
+            List<IPAddress> wanted;
+            if (mode == ListenerMode.Auto)
+            {
+                wanted = await ResolveAutoAddressesAsync();
+            }
+            else if (mode == ListenerMode.SpecificAdapter)
+            {
+                wanted = await ResolveAdapterAddressesAsync(configuration.Listener.AdapterName);
+            }
+            else
+            {
+                // AllInterfaces binds the wildcard and SpecificAddress a fixed address: neither follows address changes.
+                return false;
+            }
+
+            var current = SnapshotEndPoints();
+            var stale = current.Where(endpoint => !wanted.Contains(endpoint.IpAddress)).ToList();
+            var added = wanted.Where(address => current.All(endpoint => !endpoint.IpAddress.Equals(address))).ToList();
+            if (stale.Count == 0 && added.Count == 0)
+            {
+                return false;
+            }
+
+            // Only the endpoints that changed are touched. ProxyServer.RemoveEndPoint closes that listener socket but not
+            // the client connections it already accepted, so tunnels on every other address keep running.
+            foreach (var endpoint in stale)
+            {
+                RemoveEndPoint(server, endpoint);
+            }
+
+            var failed = new List<IPAddress>();
+            foreach (var address in added)
+            {
+                try
+                {
+                    AddEndPoint(address, configuration.Listener.Port);
+                }
+                catch (Exception ex)
+                {
+                    // One address that cannot be bound (still tentative, port taken) must not take down the others;
+                    // the next address change or supervision pass tries it again.
+                    failed.Add(address);
+                    _logger.LogWarning(ex, "[DIAG] ListenerBindFailed Address={Address} Port={Port}", address, configuration.Listener.Port);
+                }
+            }
+
+            var listening = SnapshotEndPoints();
+            _logger.LogInformation("[DIAG] ListenersRefreshed Mode={Mode} Removed=[{Removed}] Added=[{Added}] ListeningOn=[{ListeningEndpoints}]",
+                mode, string.Join(", ", stale.Select(e => e.IpAddress)), string.Join(", ", added.Except(failed)), DescribeEndPoints(listening));
+            if (listening.Count == 0)
+            {
+                _logger.LogWarning("The proxy has no usable local address to listen on ({Mode} mode). It binds again as soon as an address appears.", mode);
+            }
+            else if (added.Count > failed.Count)
+            {
+                WarnAboutExposure(configuration);
+            }
+
+            return true;
+        }
+        finally
+        {
+            _lifecycleLock.Release();
+        }
+    }
+
     public ProxyStatus GetStatus()
     {
         var currentState = _state;
-        string? listeningAddress;
-        lock (_explicitEndPoints)
-        {
-            listeningAddress = _explicitEndPoints.Any() ? string.Join(", ", _explicitEndPoints.Select(e => $"{e.IpAddress}:{e.Port}")) : null;
-        }
-        
+        var endpoints = SnapshotEndPoints();
+        var listeningAddress = endpoints.Count > 0 ? DescribeEndPoints(endpoints) : null;
+
         return new ProxyStatus
         {
             State = currentState,
@@ -432,11 +502,7 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
     /// </summary>
     private void WarnAboutExposure(ProxyConfiguration configuration)
     {
-        List<IPAddress> addresses;
-        lock (_explicitEndPoints)
-        {
-            addresses = _explicitEndPoints.Select(e => e.IpAddress).ToList();
-        }
+        var addresses = SnapshotEndPoints().Select(e => e.IpAddress).ToList();
 
         foreach (var address in addresses.Where(PrintPilotProxy.Core.Validation.NetworkAddressClassifier.IsPubliclyRoutable))
         {
@@ -530,13 +596,88 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
             : new AccessDenial(403, $"Destination port {destPort} is not allowed", $"Destination port {destPort} is not allowed");
     }
 
+    /// <summary>
+    /// Registers a listener. Before the server starts this only records it; on a running server the library binds the
+    /// socket immediately and throws when it cannot.
+    /// </summary>
     private void AddEndPoint(IPAddress address, int port)
     {
+        var server = _proxyServer!;
         var endpoint = new ExplicitProxyEndPoint(address, port, decryptSsl: false);
         endpoint.BeforeTunnelConnectRequest += OnBeforeTunnelConnectRequest;
         endpoint.BeforeTunnelConnectResponse += OnBeforeTunnelConnectResponse;
-        _proxyServer!.AddEndPoint(endpoint);
-        _explicitEndPoints.Add(endpoint);
+        try
+        {
+            server.AddEndPoint(endpoint);
+        }
+        catch
+        {
+            // The library adds the endpoint to its list before it tries to bind, so a failed bind leaves a dead entry
+            // that RemoveEndPoint cannot clean up (it would try to stop a listener that never started).
+            server.ProxyEndPoints.Remove(endpoint);
+            endpoint.BeforeTunnelConnectRequest -= OnBeforeTunnelConnectRequest;
+            endpoint.BeforeTunnelConnectResponse -= OnBeforeTunnelConnectResponse;
+            throw;
+        }
+
+        lock (_explicitEndPoints)
+        {
+            _explicitEndPoints.Add(endpoint);
+        }
+    }
+
+    private void RemoveEndPoint(ProxyServer server, ExplicitProxyEndPoint endpoint)
+    {
+        lock (_explicitEndPoints)
+        {
+            _explicitEndPoints.Remove(endpoint);
+        }
+
+        endpoint.BeforeTunnelConnectRequest -= OnBeforeTunnelConnectRequest;
+        endpoint.BeforeTunnelConnectResponse -= OnBeforeTunnelConnectResponse;
+        try
+        {
+            server.RemoveEndPoint(endpoint);
+        }
+        catch (Exception ex)
+        {
+            // The address may already be gone from the machine; the listener is useless either way.
+            _logger.LogDebug(ex, "Removing the listener on {Address}:{Port} reported an error.", endpoint.IpAddress, endpoint.Port);
+        }
+    }
+
+    private List<ExplicitProxyEndPoint> SnapshotEndPoints()
+    {
+        lock (_explicitEndPoints)
+        {
+            return _explicitEndPoints.ToList();
+        }
+    }
+
+    private static string DescribeEndPoints(IEnumerable<ExplicitProxyEndPoint> endpoints)
+        => string.Join(", ", endpoints.Select(e => $"{e.IpAddress}:{e.Port}"));
+
+    /// <summary>Auto mode binds every usable local address the network discovery reports.</summary>
+    private async Task<List<IPAddress>> ResolveAutoAddressesAsync()
+    {
+        var addresses = await _networkDiscovery.GetUsablePrivateIpAddressesAsync();
+        return addresses?.Distinct().ToList() ?? new List<IPAddress>();
+    }
+
+    /// <summary>
+    /// Every usable address on the adapter is bound, as in Auto mode. Binding only the first one could leave the proxy
+    /// on an IPv6 address alone, because Windows often lists IPv6 first, and IPv4 clients would then be unable to connect.
+    /// </summary>
+    private async Task<List<IPAddress>> ResolveAdapterAddressesAsync(string? adapterName)
+    {
+        var selectedAdapter = (await _networkDiscovery.GetInterfacesAsync())
+            .FirstOrDefault(networkInterface => string.Equals(networkInterface.Name, adapterName, StringComparison.OrdinalIgnoreCase));
+        return (selectedAdapter?.Addresses ?? new List<string>())
+            .Select(addrStr => IPAddress.TryParse(addrStr, out var parsed) ? parsed : null)
+            .Where(ip => ip != null)
+            .Select(ip => ip!)
+            .Distinct()
+            .ToList();
     }
 
     private void LogRequest(SessionEventArgsBase e, IPAddress? clientIp, int statusCode, string? error, long bytesTransferred = 0)
@@ -586,14 +727,15 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
         {
             _proxyServer.BeforeRequest -= OnBeforeRequest;
             _proxyServer.BeforeResponse -= OnBeforeResponse;
-            foreach (var endpoint in _explicitEndPoints)
+            foreach (var endpoint in SnapshotEndPoints())
             {
-                endpoint.BeforeTunnelConnectRequest -= OnBeforeTunnelConnectRequest;
-                endpoint.BeforeTunnelConnectResponse -= OnBeforeTunnelConnectResponse;
-                _proxyServer.RemoveEndPoint(endpoint);
+                RemoveEndPoint(_proxyServer, endpoint);
             }
 
-            _explicitEndPoints.Clear();
+            lock (_explicitEndPoints)
+            {
+                _explicitEndPoints.Clear();
+            }
 
             try
             {

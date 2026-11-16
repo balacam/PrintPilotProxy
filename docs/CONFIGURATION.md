@@ -77,8 +77,8 @@ Controls which IP addresses can connect to the proxy. **Deny-by-default is recom
 | Property | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `AutoStartProxy` | bool | `true` | Start the proxy engine automatically when the Windows Service starts. |
-| `AutoRestartOnFailure`| bool | `true` | Restart the proxy engine if it crashes unexpectedly. |
-| `RestartDelaySeconds` | int | `5` | Wait time before restarting the engine. |
+| `AutoRestartOnFailure`| bool | `true` | While the proxy should run (service start with `AutoStartProxy`, or `StartProxy`/`RestartProxy`), retry a failed engine or discovery start, and restart an engine found `Stopped` or `Faulted`, without an attempt limit. A `StopProxy` command is never undone. When `false`, a failed start is tried once and then left stopped. |
+| `RestartDelaySeconds` | int | `5` | First retry delay (1-300). Each further failure doubles it, capped at 300 seconds (5, 10, 20, 40, 80, 160, 300, 300 ...). config.json is reloaded before every attempt, and a configuration change or a network address change triggers an immediate retry. |
 
 ## Firewall Settings (`Firewall`)
 

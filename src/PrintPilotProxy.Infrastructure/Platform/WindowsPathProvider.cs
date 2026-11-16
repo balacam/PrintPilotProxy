@@ -8,12 +8,35 @@ namespace PrintPilotProxy.Infrastructure.Platform
 {
     public class WindowsPathProvider : IPlatformPathProvider
     {
-        private const string BaseDir = @"C:\ProgramData\PrintPilotProxy";
+        /// <summary>
+        /// The product folder under CommonApplicationData (<c>C:\ProgramData\PrintPilotProxy</c> on a standard
+        /// install). The MSI creates the same folder from <c>CommonAppDataFolder</c>, so both always agree.
+        /// </summary>
+        public static string DefaultBaseDirectory { get; } = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+            "PrintPilotProxy");
 
-        public string ConfigurationDirectory => BaseDir;
-        public string LogDirectory => Path.Combine(BaseDir, "logs");
-        public string DataDirectory => Path.Combine(BaseDir, "data");
-        public string BackupDirectory => Path.Combine(BaseDir, "backups");
+        private readonly string _baseDir;
+
+        public WindowsPathProvider() : this(DefaultBaseDirectory)
+        {
+        }
+
+        /// <summary>Uses another root, so tests can keep every product file inside a temporary folder.</summary>
+        public WindowsPathProvider(string baseDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(baseDirectory))
+            {
+                throw new ArgumentException("A base directory is required.", nameof(baseDirectory));
+            }
+
+            _baseDir = baseDirectory;
+        }
+
+        public string ConfigurationDirectory => _baseDir;
+        public string LogDirectory => Path.Combine(_baseDir, "logs");
+        public string DataDirectory => Path.Combine(_baseDir, "data");
+        public string BackupDirectory => Path.Combine(_baseDir, "backups");
         public string ConfigurationFilePath => Path.Combine(ConfigurationDirectory, "config.json");
 
         public void EnsureDirectoriesExist()
