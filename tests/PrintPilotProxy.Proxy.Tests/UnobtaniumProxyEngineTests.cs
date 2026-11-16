@@ -22,6 +22,7 @@ public class UnobtaniumProxyEngineTests
     {
         _mockAcl.Setup(a => a.IsAllowed(It.IsAny<IPAddress>())).Returns(true);
         _mockAcl.Setup(a => a.IsDestinationPortAllowed(It.IsAny<int>())).Returns(true);
+        _mockAcl.Setup(a => a.IsDestinationHostAllowed(It.IsAny<string>())).Returns(true);
         _mockDataProtector.Setup(d => d.Unprotect(It.IsAny<string>())).Returns("unprotected");
         _mockDataProtector.Setup(d => d.Protect(It.IsAny<string>())).Returns("protected");
         _mockNetworkDiscovery.Setup(n => n.GetInterfacesAsync())

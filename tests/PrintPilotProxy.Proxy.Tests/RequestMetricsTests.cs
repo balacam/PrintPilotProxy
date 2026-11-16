@@ -19,6 +19,7 @@ public class RequestMetricsTests
         var acl = new Mock<IAccessControlList>();
         acl.Setup(a => a.IsAllowed(It.IsAny<IPAddress>())).Returns(true);
         acl.Setup(a => a.IsDestinationPortAllowed(It.IsAny<int>())).Returns(true);
+        acl.Setup(a => a.IsDestinationHostAllowed(It.IsAny<string>())).Returns(true);
         var discovery = new Mock<INetworkInterfaceDiscovery>();
         discovery.Setup(n => n.GetInterfacesAsync()).ReturnsAsync(new List<DiscoveredNetworkInterface>
         {
@@ -53,8 +54,7 @@ public class RequestMetricsTests
                     using (client)
                     {
                         var stream = client.GetStream();
-                        var buffer = new byte[4096];
-                        await stream.ReadAsync(buffer, ct);
+                        await HttpTestKit.ReadRequestHeadAsync(stream, ct);
                         var response = "HTTP/1.1 404 Not Found\r\nContent-Length: 4\r\nConnection: close\r\n\r\nnope";
                         await stream.WriteAsync(Encoding.ASCII.GetBytes(response), ct);
                     }
@@ -82,9 +82,8 @@ public class RequestMetricsTests
             var stream = client.GetStream();
             var request = $"GET http://127.0.0.1:{originPort}/ HTTP/1.1\r\nHost: 127.0.0.1:{originPort}\r\nConnection: close\r\n\r\n";
             await stream.WriteAsync(Encoding.ASCII.GetBytes(request), cts.Token);
-            var buffer = new byte[4096];
-            var read = await stream.ReadAsync(buffer, cts.Token);
-            Encoding.ASCII.GetString(buffer, 0, read).Should().StartWith("HTTP/1.1 404");
+            // Until the status line is complete: one read may return less.
+            (await HttpTestKit.ReadUntilAsync(stream, "\r\n", cts.Token)).Should().StartWith("HTTP/1.1 404");
 
             for (var i = 0; i < 30 && engine.GetRecentRequests().Count == 0; i++)
             {

@@ -31,7 +31,9 @@ public sealed class ProxyStatus
     public long TotalErrors { get; set; }
 
     /// <summary>
-    /// Total bytes transferred since last start.
+    /// Body bytes of plain HTTP responses (their Content-Length) since the last start. CONNECT tunnel traffic, the
+    /// product's main use, is NOT included: the current engine library reports only one direction of a tunnel, so it
+    /// cannot be measured. Do not present this value as the proxy's total traffic.
     /// </summary>
     public long TotalBytesTransferred { get; set; }
 
@@ -66,6 +68,30 @@ public sealed class ProxyStatus
     /// Version of the proxy engine.
     /// </summary>
     public string EngineVersion { get; set; } = string.Empty;
+
+    // Supervision state, filled in by the service (the engine itself does not know it). All of these are additive and
+    // nullable: a status from an older service leaves them null, and an older client ignores them.
+
+    /// <summary>Whether the operator wants the proxy running (service start with AutoStartProxy, StartProxy, RestartProxy) or stopped (StopProxy).</summary>
+    public bool? DesiredRunning { get; set; }
+
+    /// <summary>True while the proxy should run but is not, and another start attempt is scheduled.</summary>
+    public bool? StartRetryPending { get; set; }
+
+    /// <summary>Engine start attempts that failed since the last successful start.</summary>
+    public int? FailedStartAttempts { get; set; }
+
+    /// <summary>When the next start attempt is due (UTC), while <see cref="StartRetryPending"/> is true.</summary>
+    public DateTimeOffset? NextStartAttempt { get; set; }
+
+    /// <summary>The reason the last start attempt failed, until a start succeeds.</summary>
+    public string? LastStartError { get; set; }
+
+    /// <summary>
+    /// Set while config.json cannot be read. The proxy stays stopped until a valid configuration is applied through the
+    /// management channel (or the file is repaired and the proxy is started).
+    /// </summary>
+    public string? ConfigurationError { get; set; }
 }
 
 /// <summary>
@@ -109,7 +135,10 @@ public sealed class ProxyRequestEntry
     /// <summary>HTTP status code returned.</summary>
     public int StatusCode { get; set; }
 
-    /// <summary>Bytes transferred.</summary>
+    /// <summary>
+    /// Body bytes of a plain HTTP response (its Content-Length). Always 0 for a CONNECT tunnel: that is "not measured",
+    /// not "nothing was sent" (see <see cref="ProxyStatus.TotalBytesTransferred"/>).
+    /// </summary>
     public long BytesTransferred { get; set; }
 
     /// <summary>Request duration.</summary>
@@ -120,4 +149,24 @@ public sealed class ProxyRequestEntry
 
     /// <summary>Error message if the request failed.</summary>
     public string? ErrorMessage { get; set; }
+
+    /// <summary>
+    /// How the proxy itself handled the request: forwarded, refused by a local check, or failed to reach the
+    /// destination. An HTTP error status that came from the destination is still <see cref="ProxyRequestOutcome.Forwarded"/>.
+    /// Additive: an older client ignores it.
+    /// </summary>
+    public ProxyRequestOutcome Outcome { get; set; } = ProxyRequestOutcome.Forwarded;
+}
+
+/// <summary>What the proxy did with a request (see <see cref="ProxyRequestEntry.Outcome"/>).</summary>
+public enum ProxyRequestOutcome
+{
+    /// <summary>Forwarded to the destination (a tunnel was opened, or the destination answered a plain HTTP request).</summary>
+    Forwarded,
+
+    /// <summary>Refused by the proxy: client ACL, authentication, destination port or destination host.</summary>
+    Denied,
+
+    /// <summary>Allowed, but the tunnel to the destination could not be established.</summary>
+    Failed
 }

@@ -10,7 +10,7 @@ The core proxy functionality is built on the standard HTTP `CONNECT` mechanism.
   1. PrintPilot client opens a TCP connection to the proxy.
   2. Client sends an HTTP request: `CONNECT smtp.example.com:443 HTTP/1.1`.
   3. (Optional) Client includes `Proxy-Authorization: PrintPilot-HMAC ...`.
-  4. Proxy validates ACL and Authentication.
+  4. Proxy validates ACL, Authentication, the destination port and (if enabled) the destination host allow list. A refusal is `403 Forbidden` (ACL, port, host), `407` with `Proxy-Authenticate: PrintPilot-HMAC realm="PrintPilotProxy"` (authentication) or `400` (no destination).
   5. Proxy establishes a TCP connection to `smtp.example.com:443`.
   6. Proxy replies to client: `HTTP/1.1 200 Connection Established`.
   7. Client and External server communicate securely via TLS over the tunnel. Proxy acts as a blind TCP relay.
@@ -33,9 +33,10 @@ Because the background Windows Service runs under a different security context (
 - **Pipe Name**: Internally managed by the Infrastructure layer.
 - **Payload Format**: JSON serialized `IpcMessage` objects.
 - **Message Types**:
-  - `GetStatus` / `StatusResponse`: Retrieves metrics (connections, uptime).
-  - `GetConfiguration` / `ConfigurationResponse`: Reads the current `ProxyConfiguration`.
-  - `UpdateConfiguration`: Sends a new `ProxyConfiguration` to the service, which validates it, saves it to `config.json`, and dynamically restarts the proxy engine if necessary.
+  - `GetStatus` / `StatusResponse`: Retrieves metrics (connections, uptime) and, since the supervision work, the additive fields `desiredRunning`, `startRetryPending`, `failedStartAttempts`, `nextStartAttempt`, `lastStartError` and `configurationError` (all nullable; clients that do not know them ignore them). `totalBytesTransferred` counts plain-HTTP response bodies only, not tunnel traffic.
+  - `GetConfiguration` / `ConfigurationResponse`: Reads the current `ProxyConfiguration`. While config.json cannot be read, the closed defaults of a fresh install are returned so a client can edit and apply a replacement; `GetStatus` and `GetSecurityAudit` report the problem.
+  - `UpdateConfiguration`: Sends a new `ProxyConfiguration` to the service, which validates it, saves it to `config.json`, and dynamically restarts the proxy engine if necessary. The whole configuration is sent; settings a client does not edit must be sent back unchanged. A payload without `clientAccess.mode` is refused.
+  - `GetRecentRequests` entries carry an additive `outcome` (`0` forwarded, `1` denied by the proxy, `2` tunnel failed).
   - `StartProxy` / `StopProxy` / `RestartProxy`: Engine lifecycle commands.
   - `GetRecentRequests`: Retrieves a buffer of the last 1000 HTTP connections for the UI log viewer.
   - `GetSecurityAudit`: Invokes the core security auditor.

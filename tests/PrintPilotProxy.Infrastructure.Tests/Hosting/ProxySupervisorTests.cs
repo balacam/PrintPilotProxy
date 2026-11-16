@@ -117,6 +117,68 @@ public class ProxySupervisorTests
     }
 
     [Fact]
+    public async Task State_ReportsRetryingWithTheReason_UntilAStartSucceeds()
+    {
+        _failNextStarts = 2;
+        using var supervisor = Create();
+        supervisor.State.DesiredRunning.Should().BeFalse();
+        supervisor.State.StartRetryPending.Should().BeFalse();
+
+        supervisor.SetDesiredRunning(true);
+        await supervisor.ReconcileAsync();
+
+        var retrying = supervisor.State;
+        retrying.DesiredRunning.Should().BeTrue();
+        retrying.StartRetryPending.Should().BeTrue();
+        retrying.FailedStartAttempts.Should().Be(1);
+        retrying.NextStartAttempt.Should().Be(_time.GetUtcNow() + TimeSpan.FromSeconds(5));
+        retrying.LastStartError.Should().Contain("usable local network address");
+
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await supervisor.ReconcileAsync();
+        supervisor.State.FailedStartAttempts.Should().Be(2);
+        supervisor.State.NextStartAttempt.Should().Be(_time.GetUtcNow() + TimeSpan.FromSeconds(10));
+
+        _time.Advance(TimeSpan.FromSeconds(10));
+        await supervisor.ReconcileAsync();
+        var running = supervisor.State;
+        running.StartRetryPending.Should().BeFalse();
+        running.FailedStartAttempts.Should().Be(0);
+        running.NextStartAttempt.Should().BeNull();
+        running.LastStartError.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task State_AfterGivingUp_IsNotPendingButKeepsTheReason()
+    {
+        _configuration.Service.AutoRestartOnFailure = false;
+        _failNextStarts = 1;
+        using var supervisor = Create();
+        supervisor.SetDesiredRunning(true);
+
+        await supervisor.ReconcileAsync();
+
+        supervisor.State.StartRetryPending.Should().BeFalse();
+        supervisor.State.FailedStartAttempts.Should().Be(1);
+        supervisor.State.LastStartError.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task State_UnreadableConfiguration_IsTheLastStartError()
+    {
+        _configManager.Setup(c => c.LoadAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ConfigurationUnreadableException("config.json", "'b' is an invalid start of a value."));
+        using var supervisor = Create();
+        supervisor.SetDesiredRunning(true);
+
+        await supervisor.ReconcileAsync();
+
+        _startedWith.Should().BeEmpty("nothing is started on guessed settings");
+        supervisor.State.StartRetryPending.Should().BeTrue();
+        supervisor.State.LastStartError.Should().Contain("cannot be read");
+    }
+
+    [Fact]
     public void BackoffDelay_DoublesFromTheConfiguredDelayAndIsCapped()
     {
         using var supervisor = Create();

@@ -266,6 +266,11 @@
 <data name="Sec.Check.Sec007.MsgPass" xml:space="preserve"><value>A configuração é válida.</value></data>
 <data name="Sec.Check.Sec007.MsgFail" xml:space="preserve"><value>{0} erro(s) de configuração: {1}</value></data>
 <data name="Sec.Check.Sec007.Fix" xml:space="preserve"><value>Corrija os erros de configuração listados acima.</value></data>
+<data name="Sec.Check.Sec008.Name" xml:space="preserve"><value>Hosts de destino restritos</value></data>
+<data name="Sec.Check.Sec008.Desc" xml:space="preserve"><value>Opcionalmente, apenas hosts de destino específicos devem ser acessíveis pelo proxy.</value></data>
+<data name="Sec.Check.Sec008.MsgPass" xml:space="preserve"><value>Os destinos estão limitados a {0} entradas de host permitidas.</value></data>
+<data name="Sec.Check.Sec008.MsgOff" xml:space="preserve"><value>Os hosts de destino não estão restritos: um cliente permitido pode alcançar qualquer host, inclusive internos, em uma porta permitida.</value></data>
+<data name="Sec.Check.Sec008.FixOff" xml:space="preserve"><value>Opcional: liste os destinos permitidos em config.json (security.allowedDestinationHosts), defina security.destinationHostRestrictionsEnabled como true e reinicie o proxy.</value></data>
 
   <data name="Net.SecurityAndAccess" xml:space="preserve"><value>Segurança e Acesso</value></data>
   <data name="Net.SecurityAndAccessDesc" xml:space="preserve"><value>Configure regras de acesso de clientes e restrições de portas de destino.</value></data>

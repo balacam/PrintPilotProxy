@@ -266,6 +266,11 @@
 <data name="Sec.Check.Sec007.MsgPass" xml:space="preserve"><value>De configuratie is geldig.</value></data>
 <data name="Sec.Check.Sec007.MsgFail" xml:space="preserve"><value>{0} configuratiefout(en): {1}</value></data>
 <data name="Sec.Check.Sec007.Fix" xml:space="preserve"><value>Corrigeer de bovenstaande configuratiefouten.</value></data>
+<data name="Sec.Check.Sec008.Name" xml:space="preserve"><value>Doelhosts beperkt</value></data>
+<data name="Sec.Check.Sec008.Desc" xml:space="preserve"><value>Optioneel zouden via de proxy alleen bepaalde doelhosts bereikbaar moeten zijn.</value></data>
+<data name="Sec.Check.Sec008.MsgPass" xml:space="preserve"><value>Bestemmingen zijn beperkt tot {0} toegestane hostvermeldingen.</value></data>
+<data name="Sec.Check.Sec008.MsgOff" xml:space="preserve"><value>Doelhosts zijn niet beperkt: een toegestane client kan via een toegestane poort elke host bereiken, ook interne.</value></data>
+<data name="Sec.Check.Sec008.FixOff" xml:space="preserve"><value>Optioneel: zet de toegestane bestemmingen in config.json (security.allowedDestinationHosts), stel security.destinationHostRestrictionsEnabled in op true en herstart de proxy.</value></data>
 
   <data name="Net.SecurityAndAccess" xml:space="preserve"><value>Beveiliging &amp; Toegang</value></data>
   <data name="Net.SecurityAndAccessDesc" xml:space="preserve"><value>Configureer regels voor clienttoegang en bestemmingspoortbeperkingen.</value></data>

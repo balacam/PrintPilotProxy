@@ -13,11 +13,15 @@ public class Program
 {
     public static void Main(string[] args)
     {
-        // The log sink honours the retention, size and level settings from config.json (read once at start).
+        // The log sink honours the retention, size and level settings from config.json. Retention and size are read
+        // once here; the level is a switch that ProxyWorker moves whenever a configuration is loaded or applied, so
+        // Logging.MinimumLevel changes take effect without a restart.
         // Paths come from the same provider the host registers, so the log and the configuration cannot drift apart.
         var paths = new PrintPilotProxy.Infrastructure.Platform.WindowsPathProvider();
         var loggingSettings = ReadLoggingSettings(paths.ConfigurationFilePath);
         var minimumLevel = new LoggingLevelSwitch(Enum.Parse<LogEventLevel>(LoggingPolicy.NormalizeMinimumLevel(loggingSettings)));
+        // Synchronous file sink on purpose: an asynchronous one can lose the last lines before a crash, which is
+        // exactly when they are needed. The per-connection trace is Debug, so the default level writes little.
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.ControlledBy(minimumLevel)
             .WriteTo.Console()
@@ -32,7 +36,7 @@ public class Program
         try
         {
             Log.Information("Starting PrintPilotProxy Service...");
-            CreateHostBuilder(args).Build().Run();
+            CreateHostBuilder(args, minimumLevel).Build().Run();
         }
         catch (Exception ex)
         {
@@ -61,7 +65,7 @@ public class Program
         }
     }
 
-    public static IHostBuilder CreateHostBuilder(string[] args) =>
+    public static IHostBuilder CreateHostBuilder(string[] args, LoggingLevelSwitch? minimumLevel = null) =>
         Host.CreateDefaultBuilder(args)
             .UseWindowsService(options =>
             {
@@ -72,6 +76,12 @@ public class Program
             {
                 PrintPilotProxy.Infrastructure.InfrastructureServiceExtensions.AddInfrastructureServices(services);
                 PrintPilotProxy.Proxy.ProxyServiceExtensions.AddProxyServices(services);
+                if (minimumLevel is not null)
+                {
+                    // ProxyWorker takes it (optional parameter) to apply Logging.MinimumLevel at runtime.
+                    services.AddSingleton(minimumLevel);
+                }
+
                 services.AddHostedService<ProxyWorker>();
             });
 }

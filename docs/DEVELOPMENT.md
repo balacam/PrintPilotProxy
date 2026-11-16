@@ -53,8 +53,9 @@ enabled by default. To enable it for your clone:
 git config core.hooksPath scripts/hooks
 ```
 
-Undo with `git config --unset core.hooksPath`; skip it for a single push with `git push --no-verify`. Note that
-building the solution also builds the WiX installer from `publish\staging` (see [BUILD.md](BUILD.md)).
+Undo with `git config --unset core.hooksPath`; skip it for a single push with `git push --no-verify`. Building the
+solution does not build the WiX installer and never writes into `publish\`; only `deploy/pack.ps1` does (see
+[BUILD.md](BUILD.md)).
 
 ## Code Style & Guidelines
 - The project follows standard C# naming conventions.

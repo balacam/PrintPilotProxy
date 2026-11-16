@@ -1,7 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PrintPilotProxy.App.Localization;
@@ -13,7 +12,9 @@ namespace PrintPilotProxy.App.ViewModels;
 public partial class DashboardViewModel : ObservableObject, IDisposable
 {
     private readonly IpcClientService _ipc;
-    private readonly DispatcherTimer _timer;
+    private readonly StatusPoller _poller;
+    private readonly IDisposable _subscription;
+    private readonly System.ComponentModel.PropertyChangedEventHandler _onLanguageChanged;
 
     [ObservableProperty] private string _proxyState = "N/A";
     [ObservableProperty] private string _proxyStateRaw = "Stopped";
@@ -36,18 +37,22 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     private bool _isRefreshing;
 
-    public DashboardViewModel(IpcClientService ipc)
+    public DashboardViewModel(IpcClientService ipc, StatusPoller poller)
     {
         _ipc = ipc;
-        LocalizationService.Instance.PropertyChanged += (_, _) => _ = RefreshAsync();
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        _timer.Tick += async (_, _) => await RefreshAsync();
-        _timer.Start();
-        _ = RefreshAsync();
+        _poller = poller;
+        _onLanguageChanged = (_, _) => _ = RefreshAsync();
+        LocalizationService.Instance.PropertyChanged += _onLanguageChanged;
+        // Status and configuration come from the shared poll (which also polls once now); only the recent requests,
+        // which no other page shows, are fetched here.
+        _subscription = _poller.Subscribe(ApplySnapshotAsync, includeConfiguration: true);
     }
 
+    /// <summary>Asks the shared poller for a fresh snapshot; every page showing status is updated with it.</summary>
     [RelayCommand]
-    private async Task RefreshAsync()
+    private Task RefreshAsync() => _poller.RequestFreshAsync();
+
+    private async Task ApplySnapshotAsync(StatusSnapshot snapshot)
     {
         if (_isRefreshing) return;
         _isRefreshing = true;
@@ -57,7 +62,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
             IsLoading = true;
             StatusMessage = string.Empty;
 
-            var status = await _ipc.GetStatusAsync();
+            var status = snapshot.Status;
             if (status != null)
             {
                 ProxyStateRaw = status.State.ToString();
@@ -80,7 +85,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
                 ListeningAddress = TotalRequests = TotalErrors = ActiveConnections = UptimeString = "N/A";
             }
 
-            var config = await _ipc.GetConfigurationAsync();
+            var config = snapshot.Configuration;
             if (config != null)
             {
                 AccessMode = config.ClientAccess.Mode == ClientAccessMode.AllowAll 
@@ -94,7 +99,10 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
                     : LocalizationService.Instance["Common.AllPorts"];
             }
 
-            var requests = await _ipc.GetRecentRequestsAsync();
+            // Skipped while the service does not answer: the request would only wait out its connect timeout.
+            var requests = status != null
+                ? await _ipc.GetRecentRequestsAsync()
+                : Array.Empty<ProxyRequestEntry>();
             RecentActivities.Clear();
             foreach (var r in requests)
             {
@@ -148,7 +156,8 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _timer?.Stop();
+        _subscription.Dispose();
+        LocalizationService.Instance.PropertyChanged -= _onLanguageChanged;
     }
 }
 

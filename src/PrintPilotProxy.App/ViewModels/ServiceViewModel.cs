@@ -1,4 +1,3 @@
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PrintPilotProxy.App.Localization;
@@ -17,7 +16,9 @@ public partial class ServiceViewModel : ObservableObject, IDisposable
 {
     private readonly IpcClientService _ipc;
     private readonly IPlatformServiceManager _serviceManager;
-    private readonly DispatcherTimer _timer;
+    private readonly StatusPoller _poller;
+    private readonly IDisposable _subscription;
+    private readonly System.ComponentModel.PropertyChangedEventHandler _onLanguageChanged;
 
     [ObservableProperty] private string _windowsServiceState = "Unknown";
     [ObservableProperty] private string _startupType = "Unknown";
@@ -61,19 +62,23 @@ public partial class ServiceViewModel : ObservableObject, IDisposable
 
     private bool _isRefreshing;
 
-    public ServiceViewModel(IpcClientService ipc, IPlatformServiceManager serviceManager)
+    public ServiceViewModel(IpcClientService ipc, IPlatformServiceManager serviceManager, StatusPoller poller)
     {
         _ipc = ipc;
         _serviceManager = serviceManager;
-        LocalizationService.Instance.PropertyChanged += (_, _) => _ = RefreshAsync();
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        _timer.Tick += async (_, _) => await RefreshAsync();
-        _timer.Start();
-        _ = RefreshAsync();
+        _poller = poller;
+        _onLanguageChanged = (_, _) => _ = RefreshAsync();
+        LocalizationService.Instance.PropertyChanged += _onLanguageChanged;
+        // The engine status and configuration come from the shared poll (which also polls once now); the Windows
+        // service state is read from the Service Control Manager here, because the pipe cannot report it.
+        _subscription = _poller.Subscribe(ApplySnapshotAsync, includeConfiguration: true);
     }
 
+    /// <summary>Asks the shared poller for a fresh snapshot; every page showing status is updated with it.</summary>
     [RelayCommand]
-    private async Task RefreshAsync()
+    private Task RefreshAsync() => _poller.RequestFreshAsync();
+
+    private async Task ApplySnapshotAsync(StatusSnapshot snapshot)
     {
         if (_isRefreshing || IsBusy) return;
         _isRefreshing = true;
@@ -104,7 +109,7 @@ public partial class ServiceViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            var status = await _ipc.GetStatusAsync();
+            var status = snapshot.Status;
             if (status is null)
             {
                 ProxyStateTextRaw = "STOPPED";
@@ -131,7 +136,7 @@ public partial class ServiceViewModel : ObservableObject, IDisposable
             ActiveConnections = status.ActiveConnections.ToString("N0");
             Uptime = FormatUptime(status.Uptime);
 
-            var configuration = await _ipc.GetConfigurationAsync();
+            var configuration = snapshot.Configuration;
             if (configuration is not null)
             {
                 AutoRestartOnFailure = configuration.Service.AutoRestartOnFailure;
@@ -277,6 +282,7 @@ public partial class ServiceViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _timer?.Stop();
+        _subscription.Dispose();
+        LocalizationService.Instance.PropertyChanged -= _onLanguageChanged;
     }
 }

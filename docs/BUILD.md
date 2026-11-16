@@ -40,9 +40,21 @@ dotnet publish src/PrintPilotProxy.Cli -c Release -r win-x64 --self-contained tr
 ```
 
 `deploy/pack.ps1` does the whole release: single-file self-contained publishes into `publish\staging\{App,Service,Cli}`,
-the MSI, the portable ZIP and `SHA256SUMS.txt`. The installer packages `publish\staging` by default; pass
-`-p:StagingDir=<folder>` to package another publish output. Building `PrintPilotProxy.sln` also builds the installer,
-so it needs a populated `publish\staging` and writes `publish\PrintPilotProxy-<Version>-x64.msi`.
+the MSI, the portable ZIP and `SHA256SUMS.txt`. It is the only path that writes release artifacts into `publish\`
+(it passes `-p:OutputPath=<repo>\publish\` to the installer build).
+
+`PrintPilotProxy.sln` lists the installer project but does not build it (it has no `Build.0` entry in any solution
+configuration), so `dotnet build PrintPilotProxy.sln` works on a fresh clone without `publish\staging` and never
+touches `publish\`. Building the installer on its own writes to `src\PrintPilotProxy.Installer\bin\<Configuration>\`
+by default, not to `publish\`, so an ad-hoc build cannot overwrite a released MSI of the same version:
+
+```powershell
+# Packaging check against an existing publish output, into a scratch folder
+dotnet build src/PrintPilotProxy.Installer/PrintPilotProxy.Installer.wixproj -c Release `
+    -p:StagingDir=<repo>\publish\staging -p:OutputPath=<scratch>\
+```
+
+The installer packages `publish\staging` by default; `-p:StagingDir=<folder>` packages another publish output.
 
 `src/PrintPilotProxy.Installer/Components.wxs` lists the native WPF libraries that a single-file publish leaves next to
 `PrintPilotProxy.App.exe` (`D3DCompiler_47_cor3.dll`, `PenImc_cor3.dll`, `PresentationNative_cor3.dll`,

@@ -245,6 +245,132 @@ public abstract class ProxyEngineContractTests : IAsyncLifetime
         engine.GetStatus().State.Should().Be(ProxyState.Stopped);
     }
 
+    [Fact]
+    public async Task Connect_AllowedTunnel_IsRecordedOnceAsForwarded()
+    {
+        var port = TunnelTestKit.FreePort();
+        var engine = await StartAsync(LoopbackConfiguration(port));
+
+        using var response = await TunnelTestKit.ConnectAsync(IPAddress.Loopback, port, Destination.Port);
+        response.StatusCode.Should().Be(200, response.StatusLine);
+        await TunnelTestKit.AssertEchoAsync(response.Stream);
+
+        var entry = engine.GetRecentRequests().Should().ContainSingle().Subject;
+        entry.Method.Should().Be("CONNECT");
+        entry.StatusCode.Should().Be(200);
+        entry.Outcome.Should().Be(ProxyRequestOutcome.Forwarded);
+        entry.ErrorMessage.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Connect_DestinationHostRestrictionsDisabled_AnyHostTunnels()
+    {
+        var port = TunnelTestKit.FreePort();
+        var configuration = LoopbackConfiguration(port);
+        configuration.Security.DestinationHostRestrictionsEnabled = false;
+        configuration.Security.AllowedDestinationHosts = new List<string> { "smtp.example.com" };
+        await StartAsync(configuration);
+
+        using var response = await TunnelTestKit.ConnectAsync(IPAddress.Loopback, port, Destination.Port);
+
+        response.StatusCode.Should().Be(200, response.StatusLine);
+        await TunnelTestKit.AssertEchoAsync(response.Stream);
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("127.0.0.0/8")]
+    public async Task Connect_DestinationHostInAllowList_Tunnels(string entry)
+    {
+        var port = TunnelTestKit.FreePort();
+        var configuration = LoopbackConfiguration(port);
+        configuration.Security.DestinationHostRestrictionsEnabled = true;
+        configuration.Security.AllowedDestinationHosts = new List<string> { "smtp.example.com", entry };
+        await StartAsync(configuration);
+
+        using var response = await TunnelTestKit.ConnectAsync(IPAddress.Loopback, port, Destination.Port);
+
+        response.StatusCode.Should().Be(200, response.StatusLine);
+        await TunnelTestKit.AssertEchoAsync(response.Stream);
+    }
+
+    [Fact]
+    public async Task Connect_DestinationHostNameInAllowList_Tunnels()
+    {
+        var port = TunnelTestKit.FreePort();
+        var configuration = LoopbackConfiguration(port);
+        configuration.Security.DestinationHostRestrictionsEnabled = true;
+        configuration.Security.AllowedDestinationHosts = new List<string> { "LOCALHOST" };
+        await StartAsync(configuration);
+
+        // The engine resolves the name itself; the echo server listens on 127.0.0.1 only, which localhost resolves to.
+        using var response = await TunnelTestKit.ConnectAsync(IPAddress.Loopback, port, Destination.Port, targetHost: "localhost");
+
+        response.StatusCode.Should().Be(200, response.StatusLine);
+        await TunnelTestKit.AssertEchoAsync(response.Stream);
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1", "smtp.example.com")]
+    [InlineData("localhost", "127.0.0.1")]          // an IP entry does not cover a name that resolves to it
+    [InlineData("127.0.0.1", "localhost")]          // and a name entry does not cover the IP it resolves to
+    [InlineData("localhost", "*.localhost")]        // a wildcard covers subdomains, not the name itself
+    [InlineData("127.0.0.2", "127.0.0.1")]
+    public async Task Connect_DestinationHostNotInAllowList_Gets403AndNoTunnel(string targetHost, string allowedEntry)
+    {
+        var port = TunnelTestKit.FreePort();
+        var configuration = LoopbackConfiguration(port);
+        configuration.Security.DestinationHostRestrictionsEnabled = true;
+        configuration.Security.AllowedDestinationHosts = new List<string> { allowedEntry };
+        var engine = await StartAsync(configuration);
+
+        using var response = await TunnelTestKit.ConnectAsync(IPAddress.Loopback, port, Destination.Port, targetHost: targetHost);
+
+        response.StatusCode.Should().Be(403);
+        Destination.Connections.Should().Be(0);
+        var entry = engine.GetRecentRequests().Should().ContainSingle().Subject;
+        entry.Outcome.Should().Be(ProxyRequestOutcome.Denied);
+        entry.ErrorMessage.Should().StartWith("Destination host ").And.EndWith(" is not allowed");
+    }
+
+    [Fact]
+    public async Task Connect_HostRestrictionChangedByRefresh_AppliesWithoutRestart()
+    {
+        var port = TunnelTestKit.FreePort();
+        var configuration = LoopbackConfiguration(port);
+        await StartAsync(configuration);
+        using (var before = await TunnelTestKit.ConnectAsync(IPAddress.Loopback, port, Destination.Port))
+        {
+            before.StatusCode.Should().Be(200, before.StatusLine);
+        }
+
+        configuration.Security.DestinationHostRestrictionsEnabled = true;
+        configuration.Security.AllowedDestinationHosts = new List<string> { "smtp.example.com" };
+        Acl.Refresh(configuration);
+
+        using var after = await TunnelTestKit.ConnectAsync(IPAddress.Loopback, port, Destination.Port);
+        after.StatusCode.Should().Be(403);
+    }
+
+    [Fact]
+    public async Task Connect_DeniedByAcl_IsRecordedOnceAsDenied()
+    {
+        var port = TunnelTestKit.FreePort();
+        var configuration = LoopbackConfiguration(port);
+        configuration.ClientAccess.AllowedClients = new List<AllowedClient> { new() { Name = "Elsewhere", IpOrCidr = "10.255.255.1", Enabled = true } };
+        var engine = await StartAsync(configuration);
+        var processed = new List<ProxyRequestEntry>();
+        engine.RequestProcessed += (_, entry) => { lock (processed) processed.Add(entry); };
+
+        using var response = await TunnelTestKit.ConnectAsync(IPAddress.Loopback, port, Destination.Port);
+
+        response.StatusCode.Should().Be(403);
+        lock (processed)
+        {
+            processed.Should().ContainSingle().Which.Outcome.Should().Be(ProxyRequestOutcome.Denied);
+        }
+    }
+
     [SoakFact]
     [Trait("Category", "Soak")]
     public async Task Soak_ManyConcurrentTunnels_AllEchoCorrectly()

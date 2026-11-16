@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PrintPilotProxy.App.Localization;
@@ -34,7 +33,7 @@ public partial class MainViewModel : ObservableObject
 
     private readonly IServiceProvider _serviceProvider;
     private readonly IpcClientService _ipc;
-    private readonly DispatcherTimer _timer;
+    private readonly StatusPoller _poller;
 
     [ObservableProperty] private object? _currentPage;
     [ObservableProperty] private string _currentPageName = "Dashboard";
@@ -43,56 +42,46 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _listenAddress = "N/A";
     [ObservableProperty] private bool _isConnectedToService = false;
 
-    public MainViewModel(IServiceProvider serviceProvider, IpcClientService ipc)
+    public MainViewModel(IServiceProvider serviceProvider, IpcClientService ipc, StatusPoller poller)
     {
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
         _ipc = ipc ?? throw new ArgumentNullException(nameof(ipc));
+        _poller = poller ?? throw new ArgumentNullException(nameof(poller));
 
-        LocalizationService.Instance.PropertyChanged += (_, _) => _ = UpdateStatusAsync();
+        // A language change re-renders the last snapshot; there is no need to ask the service again.
+        LocalizationService.Instance.PropertyChanged += (_, _) =>
+        {
+            if (_poller.Latest is { } latest) ApplyStatus(latest);
+        };
 
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        _timer.Tick += async (_, _) => await UpdateStatusAsync();
-        _timer.Start();
+        // The window header shows the engine state from the app-wide poll (one timer for every page). The main view
+        // model lives as long as the app, so the subscription is never disposed.
+        _ = _poller.Subscribe(snapshot =>
+        {
+            ApplyStatus(snapshot);
+            return Task.CompletedTask;
+        });
 
         // Navigate to Dashboard by default
         Navigate("Dashboard");
     }
 
-    private bool _isUpdatingStatus;
-
-    private async Task UpdateStatusAsync()
+    private void ApplyStatus(StatusSnapshot snapshot)
     {
-        if (_isUpdatingStatus) return;
-        _isUpdatingStatus = true;
-
-        try
+        var status = snapshot.Status;
+        if (status != null)
         {
-            var status = await _ipc.GetStatusAsync();
-            if (status != null)
-            {
-                IsConnectedToService = true;
-                ProxyStatusRaw = status.State.ToString();
-                ProxyStatus = LogLocalizer.Localize(status.State.ToString());
-                ListenAddress = status.ListeningAddress ?? "N/A";
-            }
-            else
-            {
-                IsConnectedToService = false;
-                ProxyStatusRaw = "Stopped";
-                ProxyStatus = LocalizationService.Instance["MainWindow.ServiceUnavailable"];
-                ListenAddress = LocalizationService.Instance["Common.Na"];
-            }
+            IsConnectedToService = true;
+            ProxyStatusRaw = status.State.ToString();
+            ProxyStatus = LogLocalizer.Localize(status.State.ToString());
+            ListenAddress = status.ListeningAddress ?? "N/A";
         }
-        catch
+        else
         {
             IsConnectedToService = false;
             ProxyStatusRaw = "Stopped";
             ProxyStatus = LocalizationService.Instance["MainWindow.ServiceUnavailable"];
             ListenAddress = LocalizationService.Instance["Common.Na"];
-        }
-        finally
-        {
-            _isUpdatingStatus = false;
         }
     }
 

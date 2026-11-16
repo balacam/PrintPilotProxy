@@ -30,13 +30,27 @@ public sealed class WindowsFirewallManager : IPlatformFirewallManager
 
         // Replacing the stable, product-owned rule keeps updates idempotent and
         // removes an obsolete port/address scope before the new one is added.
+        // netsh deletes every rule with that name, so this also replaces the broad rule an older version (or the
+        // install script) created under the same name.
         await RemoveRuleAsync(rule.Name, cancellationToken);
+
+        await RunNetshAsync(BuildAddRuleArguments(rule), cancellationToken);
+        _logger.LogInformation("Updated managed Windows Firewall rule {RuleName} for protocol {Protocol}.", rule.Name, NetshProtocol(rule.Protocol));
+        return true;
+    }
+
+    /// <summary>
+    /// The netsh arguments that create <paramref name="rule"/>. Public so the exact command can be verified without
+    /// touching the machine's firewall.
+    /// </summary>
+    public static string BuildAddRuleArguments(FirewallRule rule)
+    {
+        ValidateManagedRule(rule);
 
         var remoteScope = FormatScope(rule.RemoteAddresses);
         var localScope = FormatScope(rule.LocalAddresses);
         var direction = string.Equals(rule.Direction, "Outbound", StringComparison.OrdinalIgnoreCase) ? "out" : "in";
-        var protocol = string.Equals(rule.Protocol, "Any", StringComparison.OrdinalIgnoreCase) ? "any" : 
-                       (string.Equals(rule.Protocol, "UDP", StringComparison.OrdinalIgnoreCase) ? "UDP" : "TCP");
+        var protocol = NetshProtocol(rule.Protocol);
         var enabled = rule.Enabled ? "yes" : "no";
         var interfaceScope = NormalizeInterfaceScope(rule.InterfaceScope);
         var profile = NormalizeProfile(rule.Profile);
@@ -44,15 +58,15 @@ public sealed class WindowsFirewallManager : IPlatformFirewallManager
         var portArg = string.Equals(protocol, "any", StringComparison.OrdinalIgnoreCase) ? "" : $"localport={rule.Port} ";
         var programArg = string.IsNullOrWhiteSpace(rule.Program) ? "" : $"program=\"{rule.Program}\" ";
 
-        var arguments =
+        return
             $"advfirewall firewall add rule name=\"{rule.Name}\" dir={direction} action=allow " +
             $"protocol={protocol} {portArg}{programArg}remoteip=\"{remoteScope}\" " +
             $"localip=\"{localScope}\" interfacetype={interfaceScope} profile={profile} enable={enabled}";
-
-        await RunNetshAsync(arguments, cancellationToken);
-        _logger.LogInformation("Updated managed Windows Firewall rule {RuleName} for protocol {Protocol}.", rule.Name, protocol);
-        return true;
     }
+
+    private static string NetshProtocol(string? protocol)
+        => string.Equals(protocol, "Any", StringComparison.OrdinalIgnoreCase) ? "any" :
+           (string.Equals(protocol, "UDP", StringComparison.OrdinalIgnoreCase) ? "UDP" : "TCP");
 
     public async Task<bool> RemoveRuleAsync(string ruleName, CancellationToken cancellationToken = default)
     {

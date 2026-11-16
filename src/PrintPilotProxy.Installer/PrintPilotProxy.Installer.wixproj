@@ -8,7 +8,12 @@
     <!-- Optional: -p:StagingDir=<folder with App, Service, Cli> packages another publish output (default: publish\staging). -->
     <DefineConstants Condition="'$(StagingDir)' != ''">$(DefineConstants);StagingDir=$(StagingDir)</DefineConstants>
     <OutputType>Package</OutputType>
-    <OutputPath>..\..\publish\</OutputPath>
+    <!-- A direct build writes into this project's bin folder, never into publish\: that folder holds released
+         artifacts, and an ad-hoc build from a stale staging folder must not overwrite them under the release file
+         name. deploy/pack.ps1 passes -p:OutputPath=<repo>\publish\ for a release. The project is also excluded from
+         the solution build (no Build.0 entry in PrintPilotProxy.sln), so `dotnet build PrintPilotProxy.sln` neither
+         needs a populated publish\staging nor touches publish\. -->
+    <OutputPath>bin\$(Configuration)\</OutputPath>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />

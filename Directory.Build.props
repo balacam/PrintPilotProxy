@@ -14,7 +14,7 @@
     <!-- Single source of truth for the product version. Assembly, file and MSI versions are derived from it, so a
          `-p:Version=x.y.z` override (as deploy/pack.ps1 passes) changes all of them together. Keep it three numeric
          parts: Windows Installer and AssemblyVersion do not accept prerelease suffixes. -->
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
     <FileVersion>$(Version).0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>

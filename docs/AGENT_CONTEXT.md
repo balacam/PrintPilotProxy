@@ -9,11 +9,14 @@ Proxy is optional for PrintPilot/Server outbound Internet access. It does not ow
 ## Defaults are context dependent
 
 - `JsonConfigurationManager.LoadAsync` creates an empty `AllowList` when the configuration file is absent. This is closed by default.
-- `ClientAccessSettings` in the model defaults to `AllowAll`, and missing JSON sections are normalized from model defaults. Existing/partial configuration is not the same as fresh installation. Never infer a safe allow list merely from a successful parse.
+- `ClientAccessSettings` in the model defaults to `AllowAll`, and missing JSON sections are normalized from model defaults, except client access: a file (or restored backup, or import) without `clientAccess` or `clientAccess.mode` is loaded as `AllowList` with a warning (PX-03), and an IPC `UpdateConfiguration` without `clientAccess.mode` is refused. A file that states `AllowAll` keeps it. Code that builds a `ProxyConfiguration` in memory still gets `AllowAll` unless it sets the mode.
+- An unreadable config.json throws `ConfigurationUnreadableException` from `LoadAsync`. The service then stays up with the proxy stopped and reports it in the status (`ConfigurationError`) and audit; it never starts on guessed settings.
 - HMAC is optional and uses a secret derived from distributed code. It supplies replay checks, not a unique enrolled client identity. Do not claim only the genuine executable can generate headers.
 - `Ipc:RequireAdministrator` defaults to false: the active console user can mutate proxy/firewall configuration through the privileged service. Set it true for an administrator-only management policy. This is a documented policy choice, not a missing pipe ACL.
 - Named-pipe messages are capped at 1,048,576 characters, with 32 concurrent connections; this is a character limit, not an exact 1 MiB wire-byte limit. Mutation correlation IDs support idempotency.
-- `Listener.MaxConnections` only emits a warning. It is not a hard resource ceiling. Destination restrictions cover ports; there is no destination host/IP allow list in `EvaluateAccess`.
+- `Listener.MaxConnections` only emits a warning. It is not a hard resource ceiling. Destination restrictions cover ports and an optional, default-off host allow list (`Security.DestinationHostRestrictionsEnabled`, `Security.AllowedDestinationHosts`) that matches the requested host string and is not DNS-pinned (PX-05 is narrowed, not closed). It has no WPF UI yet.
+- `ProxyStatus.TotalBytesTransferred` excludes CONNECT tunnel traffic (the engine library reports only one direction); do not present it as total traffic.
+- Per-connection `[DIAG]` lines are Debug; at Information each request is one line (`Proxy request`, `Proxy request denied`, `Proxy request failed`).
 
 ## UI and verification
 

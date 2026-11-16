@@ -26,6 +26,19 @@ public sealed class ProxySupervisorOptions
     public TimeSpan CheckInterval { get; init; } = TimeSpan.FromSeconds(30);
 }
 
+/// <summary>What <see cref="ProxySupervisor"/> is doing, for the status response.</summary>
+/// <param name="DesiredRunning">Whether the operator wants the proxy running.</param>
+/// <param name="StartRetryPending">The proxy should run but is not, and another start attempt is scheduled.</param>
+/// <param name="FailedStartAttempts">Engine start attempts that failed since the last successful start.</param>
+/// <param name="NextStartAttempt">When the next attempt is due, while one is pending.</param>
+/// <param name="LastStartError">Why the last attempt failed, until a start succeeds.</param>
+public sealed record SupervisionState(
+    bool DesiredRunning,
+    bool StartRetryPending,
+    int FailedStartAttempts,
+    DateTimeOffset? NextStartAttempt,
+    string? LastStartError);
+
 /// <summary>
 /// Keeps the proxy engine and UDP discovery in the state the operator asked for.
 /// <para>
@@ -104,6 +117,26 @@ public sealed class ProxySupervisor : IDisposable
     public int ConsecutiveEngineFailures => _engineRetry.Failures;
 
     /// <summary>
+    /// The supervision state as last published. Safe to read from any thread without the gate (the status request
+    /// does): the fields above change only under the gate, and each change publishes a new immutable snapshot.
+    /// </summary>
+    public SupervisionState State => _published;
+
+    private volatile SupervisionState _published = new(false, false, 0, null, null);
+    // Message of the last failed engine start; cleared by a successful start. Mutated under the gate.
+    private string? _lastEngineError;
+
+    private void Publish()
+    {
+        var retry = _engineRetry;
+        var pending = _desiredRunning && retry.Failures > 0 && !retry.GaveUp;
+        DateTimeOffset? next = pending
+            ? (retry.NextAttempt == DateTimeOffset.MinValue ? _time.GetUtcNow() : retry.NextAttempt)
+            : null;
+        _published = new SupervisionState(_desiredRunning, pending, retry.Failures, next, _lastEngineError);
+    }
+
+    /// <summary>
     /// Records what the operator wants. Caller holds the gate. Asking for "running" also clears any earlier give-up,
     /// so a manual start always gets a fresh set of retries.
     /// </summary>
@@ -115,6 +148,7 @@ public sealed class ProxySupervisor : IDisposable
             ResetBackoffCore();
         }
 
+        Publish();
         Wake();
     }
 
@@ -125,6 +159,7 @@ public sealed class ProxySupervisor : IDisposable
     public void NotifyConfigurationChanged()
     {
         ResetBackoffCore();
+        Publish();
         Wake();
     }
 
@@ -149,6 +184,7 @@ public sealed class ProxySupervisor : IDisposable
         }
         finally
         {
+            Publish();
             _gate.Release();
         }
     }
@@ -260,6 +296,7 @@ public sealed class ProxySupervisor : IDisposable
             }
 
             _engineRetry = default;
+            _lastEngineError = null;
             return true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -268,6 +305,7 @@ public sealed class ProxySupervisor : IDisposable
         }
         catch (Exception ex)
         {
+            _lastEngineError = ex.Message;
             RecordFailure(ref _engineRetry, configuration, ex, "Proxy engine start");
             if (rethrow)
             {
@@ -275,6 +313,10 @@ public sealed class ProxySupervisor : IDisposable
             }
 
             return false;
+        }
+        finally
+        {
+            Publish();
         }
     }
 

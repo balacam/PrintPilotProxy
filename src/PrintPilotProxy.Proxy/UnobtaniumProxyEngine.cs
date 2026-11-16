@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using PrintPilotProxy.Core.Constants;
 using PrintPilotProxy.Core.Interfaces;
 using PrintPilotProxy.Core.Models;
+using PrintPilotProxy.Core.Validation;
 using Titanium.Web.Proxy;
 using Titanium.Web.Proxy.EventArguments;
 using Titanium.Web.Proxy.Http;
@@ -14,12 +15,19 @@ namespace PrintPilotProxy.Proxy;
 
 /// <summary>
 /// Implementation of IProxyEngine using Unobtanium.Web.Proxy.
+/// <para>
+/// Logging: lifecycle events (start, stop, listener changes) are Information. The step-by-step trace of a single
+/// connection (accepted, CONNECT received, authentication, destination check, tunnel established) is Debug, so it
+/// costs nothing at the default level; set <c>Logging.MinimumLevel</c> to Debug to see it. The outcome of each request,
+/// denials and failures included, is reported once through <see cref="RequestProcessed"/>, which the service writes as
+/// one line.
+/// </para>
 /// </summary>
-public sealed class UnobtaniumProxyEngine : IProxyEngine
+public sealed partial class UnobtaniumProxyEngine : IProxyEngine
 {
     private readonly ILogger<UnobtaniumProxyEngine> _logger;
     private readonly IAccessControlList _acl;
-    private readonly INetworkInterfaceDiscovery _networkDiscovery;
+    private readonly ListenerAddressResolver _addressResolver;
     private readonly IProxyAuthenticator? _authenticator;
     private readonly IDataProtector _dataProtector;
     private readonly string _dataDirectory;
@@ -31,11 +39,11 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
 
     private ProxyState _state = ProxyState.Stopped;
     private DateTimeOffset? _startedAt;
-    
+
     private long _totalRequests;
     private long _totalErrors;
     private long _totalBytesTransferred;
-    
+
     private DateTimeOffset? _lastSuccessfulRequest;
     private DateTimeOffset? _lastFailedRequest;
 
@@ -47,19 +55,30 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
     public event EventHandler<ProxyRequestEntry>? RequestProcessed;
     public event EventHandler<ProxyErrorEventArgs>? ErrorOccurred;
 
-    private string GetConnectionId(Guid twpConnectionId) 
+    private string GetConnectionId(Guid twpConnectionId)
     {
         return $"PPP-{DateTime.UtcNow:yyyyMMdd}-{twpConnectionId.ToString("N").Substring(0, 8)}";
     }
 
-    private void EnsureClientConnectionLogged(SessionEventArgsBase e, string connectionId)
+    /// <summary>
+    /// The connection id used by the Debug trace, plus the one-time "connection accepted" line. Below Debug nothing is
+    /// computed or remembered, so the trace costs nothing per request at the default level.
+    /// </summary>
+    private string TraceConnection(SessionEventArgsBase e)
     {
+        if (!_logger.IsEnabled(LogLevel.Debug))
+        {
+            return string.Empty;
+        }
+
+        var connectionId = GetConnectionId(e.ClientConnectionId);
         if (_seenConnections.TryAdd(e.ClientConnectionId))
         {
             var endpoint = e.ClientRemoteEndPoint as IPEndPoint;
-            _logger.LogInformation("[DIAG] ClientConnectionAccepted ConnectionId={ConnectionId} ClientIP={ClientIP} ClientPort={ClientPort}", 
-                connectionId, endpoint?.Address, endpoint?.Port);
+            LogClientConnectionAccepted(connectionId, endpoint?.Address, endpoint?.Port);
         }
+
+        return connectionId;
     }
 
     public UnobtaniumProxyEngine(
@@ -72,7 +91,7 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
     {
         _logger = logger;
         _acl = acl;
-        _networkDiscovery = networkDiscovery;
+        _addressResolver = new ListenerAddressResolver(networkDiscovery);
         _dataProtector = dataProtector;
         _authenticator = authenticator;
         // The engine library insists on a root certificate file even though interception is off. It lives next to
@@ -104,7 +123,7 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
             // The configured idle timeout is an engine setting; without this the engine's own default applied
             // whatever the operator entered.
             _proxyServer.ConnectionTimeOutSeconds = configuration.Listener.ConnectionTimeoutSeconds;
-            
+
             if (!Directory.Exists(_dataDirectory)) Directory.CreateDirectory(_dataDirectory);
             _proxyServer.CertificateManager.RootCertificateName = "PrintPilotProxyRoot";
             _proxyServer.CertificateManager.PfxFilePath = Path.Combine(_dataDirectory, "rootCert.pfx");
@@ -140,65 +159,10 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
             _logger.LogInformation("[DIAG] ProxyStartStarted Mode={ListenerMode} ConfiguredAddress={ListenAddress} Port={Port}",
                 configuration.Listener.Mode, configuration.Listener.ListenAddress, configuration.Listener.Port);
 
-            if (configuration.Listener.Mode == ListenerMode.Auto)
+            // The same resolver the service uses to check the port before a start, so the check and the bind agree.
+            foreach (var address in await _addressResolver.ResolveAsync(configuration.Listener))
             {
-                var ips = await ResolveAutoAddressesAsync();
-                if (ips.Count == 0)
-                {
-                    throw new InvalidOperationException("Automatic listener mode could not find a usable local network address.");
-                }
-
-                foreach (var ip in ips)
-                {
-                    AddEndPoint(ip, configuration.Listener.Port);
-                }
-            }
-            else if (configuration.Listener.Mode == ListenerMode.SpecificAddress)
-            {
-                if (!IPAddress.TryParse(configuration.Listener.ListenAddress, out var ipAddress))
-                {
-                    throw new InvalidOperationException("The configured listener address is not a valid IP address.");
-                }
-
-                if (ipAddress.Equals(IPAddress.Any) || ipAddress.Equals(IPAddress.IPv6Any))
-                {
-                    throw new InvalidOperationException("Use AllInterfaces mode to bind to every address.");
-                }
-
-                var interfaces = await _networkDiscovery.GetInterfacesAsync();
-                var isAssigned = IPAddress.IsLoopback(ipAddress) || interfaces
-                    .SelectMany(networkInterface => networkInterface.Addresses)
-                    .Select(addrStr => IPAddress.TryParse(addrStr, out var parsed) ? parsed : null)
-                    .Any(localIp => localIp != null && localIp.Equals(ipAddress));
-
-                if (!isAssigned)
-                {
-                    throw new InvalidOperationException("The configured listener address is not assigned to this computer.");
-                }
-
-                AddEndPoint(ipAddress, configuration.Listener.Port);
-            }
-            else if (configuration.Listener.Mode == ListenerMode.SpecificAdapter)
-            {
-                if (string.IsNullOrWhiteSpace(configuration.Listener.AdapterName))
-                {
-                    throw new InvalidOperationException("A network adapter must be selected for SpecificAdapter mode.");
-                }
-
-                var selectedAddresses = await ResolveAdapterAddressesAsync(configuration.Listener.AdapterName);
-                if (selectedAddresses.Count == 0)
-                {
-                    throw new InvalidOperationException("The selected network adapter has no usable assigned IP address.");
-                }
-
-                foreach (var selectedAddress in selectedAddresses)
-                {
-                    AddEndPoint(selectedAddress, configuration.Listener.Port);
-                }
-            }
-            else if (configuration.Listener.Mode == ListenerMode.AllInterfaces)
-            {
-                AddEndPoint(IPAddress.Any, configuration.Listener.Port);
+                AddEndPoint(address, configuration.Listener.Port);
             }
 
             WarnAboutExposure(configuration);
@@ -206,10 +170,10 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
 #pragma warning disable CS0618
             _proxyServer.Start(false); // Starting proxy server
 #pragma warning restore CS0618
-            
+
             _state = ProxyState.Running;
             _startedAt = DateTimeOffset.UtcNow;
-            
+
             _logger.LogInformation("[DIAG] ProxyStartSucceeded ListeningOn=[{ListeningEndpoints}]", DescribeEndPoints(SnapshotEndPoints()));
             _logger.LogInformation("UnobtaniumProxyEngine started on {ListenerMode} mode on port {Port}", configuration.Listener.Mode, configuration.Listener.Port);
         }
@@ -269,20 +233,14 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
             }
 
             var mode = configuration.Listener.Mode;
-            List<IPAddress> wanted;
-            if (mode == ListenerMode.Auto)
-            {
-                wanted = await ResolveAutoAddressesAsync();
-            }
-            else if (mode == ListenerMode.SpecificAdapter)
-            {
-                wanted = await ResolveAdapterAddressesAsync(configuration.Listener.AdapterName);
-            }
-            else
+            if (mode is not (ListenerMode.Auto or ListenerMode.SpecificAdapter))
             {
                 // AllInterfaces binds the wildcard and SpecificAddress a fixed address: neither follows address changes.
                 return false;
             }
+
+            // No address at all is a valid outcome here (cable pulled): the listeners close and come back later.
+            var wanted = await _addressResolver.ResolveAsync(configuration.Listener, requireAddress: false);
 
             var current = SnapshotEndPoints();
             var stale = current.Where(endpoint => !wanted.Contains(endpoint.IpAddress)).ToList();
@@ -372,15 +330,12 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
     private Task OnBeforeTunnelConnectRequest(object sender, TunnelConnectSessionEventArgs e)
     {
         e.DecryptSsl = false;
-        
-        var connectionId = GetConnectionId(e.ClientConnectionId);
-        EnsureClientConnectionLogged(e, connectionId);
+
+        var connectionId = TraceConnection(e);
 
         var targetHost = e.HttpClient.Request.RequestUri?.Host ?? "unknown";
         var targetPort = e.HttpClient.Request.RequestUri?.Port ?? 0;
-        
-        _logger.LogInformation("[DIAG] CONNECT_RECEIVED ConnectionId={ConnectionId} TargetHost={TargetHost} TargetPort={TargetPort}",
-            connectionId, targetHost, targetPort);
+        LogConnectReceived(connectionId, targetHost, targetPort);
 
         var clientIp = (e.ClientRemoteEndPoint as IPEndPoint)?.Address;
 
@@ -396,61 +351,50 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
             }
 
             e.DenyConnect = true;
-            LogRequest(e, clientIp, denial.StatusCode, denial.LogReason);
+            LogRequest(e, clientIp, denial.StatusCode, denial.LogReason, ProxyRequestOutcome.Denied);
             return Task.CompletedTask;
         }
 
-        var externalProxy = e.CustomUpStreamProxy ?? _proxyServer?.UpStreamHttpsProxy;
-        if (externalProxy != null)
+        // Tunnel bytes are deliberately not counted. For a tunnel that is not decrypted, Unobtanium 0.1.5 raises
+        // DataSent for the client-to-destination direction only; DataReceived and the Decrypted* events never fire,
+        // so the destination-to-client half (the larger one for most traffic) is invisible. Half a figure under the
+        // name "total" would mislead, and the engine is due to be replaced. ProxyStatus.TotalBytesTransferred is
+        // documented as plain-HTTP bodies only.
+
+        if (_logger.IsEnabled(LogLevel.Debug))
         {
-            _logger.LogInformation("[DIAG] UpstreamConnectionStarted ConnectionId={ConnectionId} UpstreamHost={UpstreamHost} UpstreamPort={UpstreamPort} TargetHost={TargetHost} TargetPort={TargetPort}",
-                connectionId, externalProxy.HostName, externalProxy.Port, targetHost, targetPort);
-        }
-        else
-        {
-            _logger.LogInformation("[DIAG] OutboundConnectionStarted ConnectionId={ConnectionId} TargetHost={TargetHost} TargetPort={TargetPort} Mode=Direct",
-                connectionId, targetHost, targetPort);
+            var externalProxy = e.CustomUpStreamProxy ?? _proxyServer?.UpStreamHttpsProxy;
+            LogOutboundConnectionStarted(connectionId, targetHost, targetPort,
+                externalProxy is null ? "Direct" : $"Upstream {externalProxy.HostName}:{externalProxy.Port}");
         }
 
-        // We do not log 200 here anymore, because the target tunnel hasn't been established yet.
-        // We defer logging to OnBeforeTunnelConnectResponse.
+        // The outcome is only known once the destination (or upstream proxy) answered, so it is recorded in
+        // OnBeforeTunnelConnectResponse.
         return Task.CompletedTask;
     }
 
     private Task OnBeforeTunnelConnectResponse(object sender, TunnelConnectSessionEventArgs e)
     {
-        var connectionId = GetConnectionId(e.ClientConnectionId);
-        var clientIp = (e.ClientRemoteEndPoint as IPEndPoint)?.Address;
-        
-        // If DenyConnect is true, we already logged it in Request.
+        // A denied CONNECT was already recorded when it was refused.
         if (e.DenyConnect) return Task.CompletedTask;
 
+        var connectionId = _logger.IsEnabled(LogLevel.Debug) ? GetConnectionId(e.ClientConnectionId) : string.Empty;
+        var clientIp = (e.ClientRemoteEndPoint as IPEndPoint)?.Address;
         var statusCode = e.HttpClient.Response.StatusCode;
-        _logger.LogInformation("[DIAG] ConnectResponseSent ConnectionId={ConnectionId} StatusCode={StatusCode}", connectionId, statusCode);
+        var targetHost = e.HttpClient.Request.RequestUri?.Host ?? "unknown";
+        var targetPort = e.HttpClient.Request.RequestUri?.Port ?? 0;
 
         if (statusCode >= 200 && statusCode < 300)
         {
-            var targetHost = e.HttpClient.Request.RequestUri?.Host ?? "unknown";
-            var targetPort = e.HttpClient.Request.RequestUri?.Port ?? 0;
-            
-            _logger.LogInformation("[DIAG] UpstreamConnectionEstablished ConnectionId={ConnectionId}", connectionId);
-            _logger.LogInformation("[DIAG] TunnelEstablished ConnectionId={ConnectionId} TargetHost={TargetHost} TargetPort={TargetPort}", 
-                connectionId, targetHost, targetPort);
-            
-            
-            LogRequest(e, clientIp, statusCode, null);
+            LogTunnelEstablished(connectionId, targetHost, targetPort, statusCode);
+            LogRequest(e, clientIp, statusCode, null, ProxyRequestOutcome.Forwarded);
         }
         else
         {
-            var errorType = e.Exception?.GetType().Name ?? "Unknown";
-            var errorMsg = e.Exception?.Message ?? $"Status code: {statusCode}";
-            
-            _logger.LogInformation("[DIAG] UpstreamConnectionFailed ConnectionId={ConnectionId} ErrorCategory={ErrorCategory} ExceptionType={ExceptionType} ErrorMessage={ErrorMessage}", 
-                connectionId, "TunnelError", errorType, errorMsg);
-            
-            _logger.LogInformation("[DIAG] TunnelFailed ConnectionId={ConnectionId} Reason={Reason}", connectionId, $"Failed to establish tunnel. Status: {statusCode}");
-            
-            LogRequest(e, clientIp, statusCode, $"Tunnel failed with status: {statusCode}");
+            // The exception detail is in the Debug trace; the request line written by the service carries the status.
+            LogTunnelFailed(connectionId, targetHost, targetPort, statusCode,
+                e.Exception?.GetType().Name ?? "Unknown", e.Exception?.Message ?? $"Status code: {statusCode}");
+            LogRequest(e, clientIp, statusCode, $"Tunnel failed with status: {statusCode}", ProxyRequestOutcome.Failed);
         }
 
         return Task.CompletedTask;
@@ -458,8 +402,7 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
 
     private Task OnBeforeRequest(object sender, SessionEventArgs e)
     {
-        var connectionId = GetConnectionId(e.ClientConnectionId);
-        EnsureClientConnectionLogged(e, connectionId);
+        var connectionId = TraceConnection(e);
 
         var clientIp = (e.ClientRemoteEndPoint as IPEndPoint)?.Address;
 
@@ -469,7 +412,7 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
                 ? new List<HttpHeader> { new("Proxy-Authenticate", AuthenticateChallenge) }
                 : new List<HttpHeader>();
             e.GenericResponse(denial.ResponseMessage, (HttpStatusCode)denial.StatusCode, headers);
-            LogRequest(e, clientIp, denial.StatusCode, denial.LogReason);
+            LogRequest(e, clientIp, denial.StatusCode, denial.LogReason, ProxyRequestOutcome.Denied);
             return Task.CompletedTask;
         }
 
@@ -492,7 +435,9 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
         var clientIp = (e.ClientRemoteEndPoint as IPEndPoint)?.Address;
         var status = e.HttpClient.Response.StatusCode;
         var length = e.HttpClient.Response.ContentLength;
-        LogRequest(e, clientIp, status, status >= 400 ? $"Upstream responded with status {status}" : null, length > 0 ? length : 0);
+        // An error status from the destination is still a forwarded request: the proxy did its job.
+        LogRequest(e, clientIp, status, status >= 400 ? $"Upstream responded with status {status}" : null,
+            ProxyRequestOutcome.Forwarded, length > 0 ? length : 0);
         return Task.CompletedTask;
     }
 
@@ -551,7 +496,8 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
 
     /// <summary>
     /// Applies the deny-by-default checks shared by CONNECT tunnels and plain HTTP requests, in order: client ACL,
-    /// proxy authentication, then destination port. Returns <c>null</c> when the request may proceed.
+    /// proxy authentication, destination port, then the optional destination host allow list. Returns <c>null</c> when
+    /// the request may proceed.
     /// </summary>
     private AccessDenial? EvaluateAccess(SessionEventArgsBase e, IPAddress? clientIp, string connectionId)
     {
@@ -561,6 +507,7 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
 
         if (!isAllowed)
         {
+            LogAccessCheck(connectionId, "ClientAcl", "Denied");
             return new AccessDenial(403, "Access denied by ACL", "Access denied by ACL");
         }
 
@@ -568,16 +515,16 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
 
         if (_authenticator != null && _configuration?.Security.RequireAuthentication == true)
         {
-            _logger.LogInformation("[DIAG] AuthenticationStarted ConnectionId={ConnectionId}", connectionId);
             var authHeader = GetHeaderValue(e.HttpClient.Request.Headers, "Proxy-Authorization")
                 ?? GetHeaderValue(e.HttpClient.Request.Headers, "X-PrintPilot-Auth");
             var authResult = _authenticator.Authenticate(authHeader, clientIp ?? IPAddress.Any);
             if (!authResult.IsSuccess)
             {
-                _logger.LogInformation("[DIAG] AuthenticationFailed ConnectionId={ConnectionId} Reason={Reason}", connectionId, authResult.FailureReason);
+                LogAccessCheck(connectionId, "Authentication", $"Denied: {authResult.FailureReason}");
                 return new AccessDenial(407, $"Proxy authentication required: {authResult.FailureReason}", "Proxy Authentication Required");
             }
-            _logger.LogInformation("[DIAG] AuthenticationSucceeded ConnectionId={ConnectionId}", connectionId);
+
+            LogAccessCheck(connectionId, "Authentication", "Allowed");
         }
 
         var destinationUri = e.HttpClient.Request.RequestUri;
@@ -587,13 +534,23 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
         }
 
         var destPort = destinationUri.Port;
-        var isDestAllowed = _acl.IsDestinationPortAllowed(destPort);
-        _logger.LogInformation("[DIAG] DestinationAclCheck ConnectionId={ConnectionId} TargetHost={TargetHost} TargetPort={TargetPort} Result={Result}",
-            connectionId, destinationUri.Host, destPort, isDestAllowed ? "Allowed" : "Denied");
+        if (!_acl.IsDestinationPortAllowed(destPort))
+        {
+            LogDestinationCheck(connectionId, destinationUri.Host, destPort, "PortDenied");
+            return new AccessDenial(403, $"Destination port {destPort} is not allowed", $"Destination port {destPort} is not allowed");
+        }
 
-        return isDestAllowed
-            ? null
-            : new AccessDenial(403, $"Destination port {destPort} is not allowed", $"Destination port {destPort} is not allowed");
+        // Matched on the host the client asked for (IdnHost: punycode for internationalised names, the form an entry is
+        // compared in). Nothing is resolved here; see DestinationHostRule.
+        var destHost = destinationUri.IdnHost;
+        if (!_acl.IsDestinationHostAllowed(destHost))
+        {
+            LogDestinationCheck(connectionId, destHost, destPort, "HostDenied");
+            return new AccessDenial(403, $"Destination host {destHost} is not allowed", $"Destination host {destHost} is not allowed");
+        }
+
+        LogDestinationCheck(connectionId, destinationUri.Host, destPort, "Allowed");
+        return null;
     }
 
     /// <summary>
@@ -657,33 +614,11 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
     private static string DescribeEndPoints(IEnumerable<ExplicitProxyEndPoint> endpoints)
         => string.Join(", ", endpoints.Select(e => $"{e.IpAddress}:{e.Port}"));
 
-    /// <summary>Auto mode binds every usable local address the network discovery reports.</summary>
-    private async Task<List<IPAddress>> ResolveAutoAddressesAsync()
-    {
-        var addresses = await _networkDiscovery.GetUsablePrivateIpAddressesAsync();
-        return addresses?.Distinct().ToList() ?? new List<IPAddress>();
-    }
-
-    /// <summary>
-    /// Every usable address on the adapter is bound, as in Auto mode. Binding only the first one could leave the proxy
-    /// on an IPv6 address alone, because Windows often lists IPv6 first, and IPv4 clients would then be unable to connect.
-    /// </summary>
-    private async Task<List<IPAddress>> ResolveAdapterAddressesAsync(string? adapterName)
-    {
-        var selectedAdapter = (await _networkDiscovery.GetInterfacesAsync())
-            .FirstOrDefault(networkInterface => string.Equals(networkInterface.Name, adapterName, StringComparison.OrdinalIgnoreCase));
-        return (selectedAdapter?.Addresses ?? new List<string>())
-            .Select(addrStr => IPAddress.TryParse(addrStr, out var parsed) ? parsed : null)
-            .Where(ip => ip != null)
-            .Select(ip => ip!)
-            .Distinct()
-            .ToList();
-    }
-
-    private void LogRequest(SessionEventArgsBase e, IPAddress? clientIp, int statusCode, string? error, long bytesTransferred = 0)
+    private void LogRequest(SessionEventArgsBase e, IPAddress? clientIp, int statusCode, string? error,
+        ProxyRequestOutcome outcome, long bytesTransferred = 0)
     {
         Interlocked.Increment(ref _totalRequests);
-        
+
         if (statusCode >= 400 || !string.IsNullOrEmpty(error))
         {
             Interlocked.Increment(ref _totalErrors);
@@ -702,7 +637,8 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
             Destination = PrintPilotProxy.Core.Validation.RequestUriMasker.Mask(e.HttpClient.Request.RequestUri),
             StatusCode = statusCode,
             BytesTransferred = bytesTransferred,
-            ErrorMessage = error
+            ErrorMessage = error,
+            Outcome = outcome
         };
 
         Interlocked.Add(ref _totalBytesTransferred, entry.BytesTransferred);
@@ -778,4 +714,29 @@ public sealed class UnobtaniumProxyEngine : IProxyEngine
         if (headers == null) return null;
         return headers.FirstOrDefault(h => string.Equals(h.Name, headerName, StringComparison.OrdinalIgnoreCase))?.Value;
     }
+
+    // ─── Per-connection trace (Debug) ────────────────────────────────────────────────────────────────────────────
+    // Source-generated so that, below Debug, a call costs one level check: no argument boxing, no params array.
+    // The "[DIAG] Name Key=Value" shape is the one support has always grepped for.
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DIAG] ClientConnectionAccepted ConnectionId={ConnectionId} ClientIP={ClientIP} ClientPort={ClientPort}")]
+    private partial void LogClientConnectionAccepted(string connectionId, IPAddress? clientIP, int? clientPort);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DIAG] CONNECT_RECEIVED ConnectionId={ConnectionId} TargetHost={TargetHost} TargetPort={TargetPort}")]
+    private partial void LogConnectReceived(string connectionId, string targetHost, int targetPort);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DIAG] AccessCheck ConnectionId={ConnectionId} Check={Check} Result={Result}")]
+    private partial void LogAccessCheck(string connectionId, string check, string result);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DIAG] DestinationAclCheck ConnectionId={ConnectionId} TargetHost={TargetHost} TargetPort={TargetPort} Result={Result}")]
+    private partial void LogDestinationCheck(string connectionId, string targetHost, int targetPort, string result);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DIAG] OutboundConnectionStarted ConnectionId={ConnectionId} TargetHost={TargetHost} TargetPort={TargetPort} Route={Route}")]
+    private partial void LogOutboundConnectionStarted(string connectionId, string targetHost, int targetPort, string route);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DIAG] TunnelEstablished ConnectionId={ConnectionId} TargetHost={TargetHost} TargetPort={TargetPort} StatusCode={StatusCode}")]
+    private partial void LogTunnelEstablished(string connectionId, string targetHost, int targetPort, int statusCode);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[DIAG] TunnelFailed ConnectionId={ConnectionId} TargetHost={TargetHost} TargetPort={TargetPort} StatusCode={StatusCode} ExceptionType={ExceptionType} ErrorMessage={ErrorMessage}")]
+    private partial void LogTunnelFailed(string connectionId, string targetHost, int targetPort, int statusCode, string exceptionType, string errorMessage);
 }

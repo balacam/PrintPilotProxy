@@ -266,6 +266,11 @@
 <data name="Sec.Check.Sec007.MsgPass" xml:space="preserve"><value>Yapılandırma geçerli.</value></data>
 <data name="Sec.Check.Sec007.MsgFail" xml:space="preserve"><value>{0} yapılandırma hatası: {1}</value></data>
 <data name="Sec.Check.Sec007.Fix" xml:space="preserve"><value>Yukarıda listelenen yapılandırma hatalarını düzeltin.</value></data>
+<data name="Sec.Check.Sec008.Name" xml:space="preserve"><value>Hedef sunucular kısıtlandı</value></data>
+<data name="Sec.Check.Sec008.Desc" xml:space="preserve"><value>İsteğe bağlı olarak proxy üzerinden yalnızca belirli hedef sunuculara erişilebilmeli.</value></data>
+<data name="Sec.Check.Sec008.MsgPass" xml:space="preserve"><value>Hedefler {0} izinli sunucu girdisiyle sınırlandı.</value></data>
+<data name="Sec.Check.Sec008.MsgOff" xml:space="preserve"><value>Hedef sunucular kısıtlanmıyor: izinli bir istemci, izinli bir portta iç ağdakiler dahil her sunucuya erişebilir.</value></data>
+<data name="Sec.Check.Sec008.FixOff" xml:space="preserve"><value>İsteğe bağlı: izinli hedefleri config.json içinde listeleyin (security.allowedDestinationHosts), security.destinationHostRestrictionsEnabled değerini true yapın ve proxy&apos;yi yeniden başlatın.</value></data>
 
   <data name="Net.SecurityAndAccess" xml:space="preserve"><value>Güvenlik &amp; Erişim</value></data>
   <data name="Net.SecurityAndAccessDesc" xml:space="preserve"><value>İstemci erişim kurallarını ve hedef port kısıtlamalarını yapılandırın.</value></data>

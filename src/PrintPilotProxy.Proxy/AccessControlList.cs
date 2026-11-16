@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Net;
 using PrintPilotProxy.Core.Interfaces;
 using PrintPilotProxy.Core.Models;
@@ -7,16 +8,35 @@ namespace PrintPilotProxy.Proxy;
 
 /// <summary>
 /// Thread-safe implementation of IAccessControlList.
-/// Evaluates whether a client IP and destination port are authorized
+/// Evaluates whether a client IP, destination port and destination host are authorized
 /// to use the proxy based on the configured rules.
+/// <para>
+/// Every request is checked, so the checks take no lock and parse nothing: <see cref="Refresh"/> builds an immutable
+/// snapshot with the entries already parsed and swaps it in with one reference write. A request sees either the old
+/// or the new rules, never a mix. The snapshot copies the configuration, so changing the configuration object after
+/// <see cref="Refresh"/> has no effect until the next <see cref="Refresh"/>.
+/// </para>
 /// </summary>
 public sealed class AccessControlList : IAccessControlList
 {
-    private readonly object _lock = new();
-    private List<AllowedClient> _allowedClients = new();
-    private ClientAccessMode _clientAccessMode = ClientAccessMode.AllowAll;
-    private List<int> _allowedDestinationPorts = new() { 80, 443 };
-    private bool _destinationPortRestrictionsEnabled = true;
+    private sealed record Snapshot(
+        ClientAccessMode ClientAccessMode,
+        IpAddressRule[] AllowedClients,
+        bool DestinationPortRestrictionsEnabled,
+        FrozenSet<int> AllowedDestinationPorts,
+        bool DestinationHostRestrictionsEnabled,
+        DestinationHostRule[] AllowedDestinationHosts);
+
+    // The state of a list that was never refreshed: what the previous lock-based implementation started with.
+    private static readonly Snapshot Initial = new(
+        ClientAccessMode.AllowAll,
+        Array.Empty<IpAddressRule>(),
+        DestinationPortRestrictionsEnabled: true,
+        new[] { 80, 443 }.ToFrozenSet(),
+        DestinationHostRestrictionsEnabled: false,
+        Array.Empty<DestinationHostRule>());
+
+    private volatile Snapshot _snapshot = Initial;
 
     /// <summary>
     /// Initializes a new instance of AccessControlList.
@@ -36,46 +56,75 @@ public sealed class AccessControlList : IAccessControlList
     /// <inheritdoc />
     public bool IsAllowed(IPAddress clientAddress)
     {
-        lock (_lock)
+        var snapshot = _snapshot;
+        if (snapshot.ClientAccessMode == ClientAccessMode.AllowAll)
+            return true;
+
+        foreach (var rule in snapshot.AllowedClients)
         {
-            if (_clientAccessMode == ClientAccessMode.AllowAll)
-                return true;
-
-            if (_allowedClients.Count == 0)
-                return false;
-
-            foreach (var client in _allowedClients)
+            if (rule.Matches(clientAddress))
             {
-                if (client.Enabled && NetworkValidator.IsMatch(clientAddress, client.IpOrCidr))
-                {
-                    return true;
-                }
+                return true;
             }
-            return false;
         }
+
+        return false;
     }
 
     /// <inheritdoc />
     public bool IsDestinationPortAllowed(int port)
     {
-        lock (_lock)
-        {
-            if (!_destinationPortRestrictionsEnabled)
-                return true;
+        var snapshot = _snapshot;
+        return !snapshot.DestinationPortRestrictionsEnabled || snapshot.AllowedDestinationPorts.Contains(port);
+    }
 
-            return _allowedDestinationPorts.Contains(port);
+    /// <inheritdoc />
+    public bool IsDestinationHostAllowed(string host)
+    {
+        var snapshot = _snapshot;
+        if (!snapshot.DestinationHostRestrictionsEnabled)
+            return true;
+
+        var (normalizedHost, address) = DestinationHostRule.NormalizeRequestedHost(host);
+        foreach (var rule in snapshot.AllowedDestinationHosts)
+        {
+            if (rule.Matches(normalizedHost, address))
+            {
+                return true;
+            }
         }
+
+        return false;
     }
 
     /// <inheritdoc />
     public void Refresh(ProxyConfiguration configuration)
     {
-        lock (_lock)
+        // Disabled clients and entries that can never match are dropped here; matching the rest gives the same answer
+        // NetworkValidator.IsMatch gives for the entry string (see IpAddressRule).
+        var clients = (configuration.ClientAccess.AllowedClients ?? new List<AllowedClient>())
+            .Where(client => client.Enabled)
+            .Select(client => IpAddressRule.TryCreate(client.IpOrCidr))
+            .Where(rule => rule is not null)
+            .Select(rule => rule!)
+            .ToArray();
+
+        var hosts = new List<DestinationHostRule>();
+        foreach (var entry in configuration.Security?.AllowedDestinationHosts ?? new List<string>())
         {
-            _clientAccessMode = configuration.ClientAccess.Mode;
-            _allowedClients = configuration.ClientAccess.AllowedClients?.Where(c => c.Enabled).ToList() ?? new List<AllowedClient>();
-            _allowedDestinationPorts = configuration.Security?.AllowedDestinationPorts ?? new List<int> { 80, 443 };
-            _destinationPortRestrictionsEnabled = configuration.Security?.DestinationPortRestrictionsEnabled ?? true;
+            // Invalid entries are refused by ConfigurationValidator; one that slips through simply never matches.
+            if (DestinationHostRule.TryCreate(entry, out var rule, out _))
+            {
+                hosts.Add(rule!);
+            }
         }
+
+        _snapshot = new Snapshot(
+            configuration.ClientAccess.Mode,
+            clients,
+            configuration.Security?.DestinationPortRestrictionsEnabled ?? true,
+            (configuration.Security?.AllowedDestinationPorts ?? new List<int> { 80, 443 }).ToFrozenSet(),
+            configuration.Security?.DestinationHostRestrictionsEnabled ?? false,
+            hosts.ToArray());
     }
 }

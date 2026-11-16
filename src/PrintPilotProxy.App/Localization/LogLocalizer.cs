@@ -11,7 +11,9 @@ namespace PrintPilotProxy.App.Localization;
 /// </summary>
 public static class LogLocalizer
 {
-    private sealed record Rule(Regex Pattern, Dictionary<string, string> Templates);
+    // LocalizeLastArgument: the last captured group is itself a known message (the reason of a refused request) and is
+    // translated with the same rules before it is inserted.
+    private sealed record Rule(Regex Pattern, Dictionary<string, string> Templates, bool LocalizeLastArgument = false);
 
     private static readonly List<Rule> Rules = new();
 
@@ -867,11 +869,81 @@ public static class LogLocalizer
             ["cs"] = "Opakovaný pokus o spuštění proxy jádra za {0} sekund.",
             ["sv"] = "Försöker starta proxymotorn igen om {0} sekunder."
         });
+
+        // ─── Request outcomes (one line per request, written by the service) ──
+        AddRule(@"^Destination host (\S+) is not allowed\.?$", new()
+        {
+            ["tr"] = "Hedef sunucu {0} için izin verilmiyor.",
+            ["de"] = "Zielhost {0} ist nicht erlaubt.",
+            ["fr"] = "L'hôte de destination {0} n'est pas autorisé.",
+            ["es"] = "El host de destino {0} no está permitido.",
+            ["pt"] = "O host de destino {0} não é permitido.",
+            ["it"] = "L'host di destinazione {0} non è consentito.",
+            ["nl"] = "Doelhost {0} is niet toegestaan.",
+            ["pl"] = "Host docelowy {0} nie jest dozwolony.",
+            ["ro"] = "Gazda de destinație {0} nu este permisă.",
+            ["bg"] = "Целевият хост {0} не е разрешен.",
+            ["cs"] = "Cílový hostitel {0} není povolen.",
+            ["sv"] = "Målvärden {0} är inte tillåten."
+        });
+
+        AddRuleWithLocalizedReason(@"^Proxy request denied:\s*(\S+)\s+(\S+)\s+(\S+)\s*-\s*(\d+):\s*(.*)$", new()
+        {
+            ["tr"] = "Proxy isteği reddedildi: {0} {1} {2} - {3}: {4}",
+            ["de"] = "Proxy-Anforderung abgelehnt: {0} {1} {2} - {3}: {4}",
+            ["fr"] = "Requête proxy refusée : {0} {1} {2} - {3} : {4}",
+            ["es"] = "Solicitud proxy denegada: {0} {1} {2} - {3}: {4}",
+            ["pt"] = "Requisição proxy negada: {0} {1} {2} - {3}: {4}",
+            ["it"] = "Richiesta proxy negata: {0} {1} {2} - {3}: {4}",
+            ["nl"] = "Proxyverzoek geweigerd: {0} {1} {2} - {3}: {4}",
+            ["pl"] = "Żądanie proxy odrzucone: {0} {1} {2} - {3}: {4}",
+            ["ro"] = "Cerere proxy refuzată: {0} {1} {2} - {3}: {4}",
+            ["bg"] = "Прокси заявката е отказана: {0} {1} {2} - {3}: {4}",
+            ["cs"] = "Požadavek proxy byl odmítnut: {0} {1} {2} - {3}: {4}",
+            ["sv"] = "Proxybegäran nekad: {0} {1} {2} - {3}: {4}"
+        });
+
+        AddRuleWithLocalizedReason(@"^Proxy request failed:\s*(\S+)\s+(\S+)\s+(\S+)\s*-\s*(\d+):\s*(.*)$", new()
+        {
+            ["tr"] = "Proxy isteği başarısız: {0} {1} {2} - {3}: {4}",
+            ["de"] = "Proxy-Anforderung fehlgeschlagen: {0} {1} {2} - {3}: {4}",
+            ["fr"] = "Échec de la requête proxy : {0} {1} {2} - {3} : {4}",
+            ["es"] = "Error en la solicitud proxy: {0} {1} {2} - {3}: {4}",
+            ["pt"] = "Falha na requisição proxy: {0} {1} {2} - {3}: {4}",
+            ["it"] = "Richiesta proxy non riuscita: {0} {1} {2} - {3}: {4}",
+            ["nl"] = "Proxyverzoek mislukt: {0} {1} {2} - {3}: {4}",
+            ["pl"] = "Żądanie proxy nie powiodło się: {0} {1} {2} - {3}: {4}",
+            ["ro"] = "Cererea proxy a eșuat: {0} {1} {2} - {3}: {4}",
+            ["bg"] = "Прокси заявката е неуспешна: {0} {1} {2} - {3}: {4}",
+            ["cs"] = "Požadavek proxy selhal: {0} {1} {2} - {3}: {4}",
+            ["sv"] = "Proxybegäran misslyckades: {0} {1} {2} - {3}: {4}"
+        });
+
+        AddRule(@"^Minimum log level changed from (\S+) to (\S+)\.?$", new()
+        {
+            ["tr"] = "En düşük günlük düzeyi {0} değerinden {1} değerine değiştirildi.",
+            ["de"] = "Minimale Protokollstufe von {0} auf {1} geändert.",
+            ["fr"] = "Niveau de journalisation minimal changé de {0} à {1}.",
+            ["es"] = "Nivel mínimo de registro cambiado de {0} a {1}.",
+            ["pt"] = "Nível mínimo de log alterado de {0} para {1}.",
+            ["it"] = "Livello minimo di log cambiato da {0} a {1}.",
+            ["nl"] = "Minimaal logniveau gewijzigd van {0} naar {1}.",
+            ["pl"] = "Minimalny poziom dziennika zmieniono z {0} na {1}.",
+            ["ro"] = "Nivelul minim de jurnalizare a fost schimbat din {0} în {1}.",
+            ["bg"] = "Минималното ниво на журнала е променено от {0} на {1}.",
+            ["cs"] = "Minimální úroveň protokolu změněna z {0} na {1}.",
+            ["sv"] = "Lägsta loggnivå ändrad från {0} till {1}."
+        });
     }
 
     private static void AddRule(string regex, Dictionary<string, string> translations)
     {
         Rules.Add(new Rule(new Regex(regex, RegexOptions.Compiled | RegexOptions.IgnoreCase), translations));
+    }
+
+    private static void AddRuleWithLocalizedReason(string regex, Dictionary<string, string> translations)
+    {
+        Rules.Add(new Rule(new Regex(regex, RegexOptions.Compiled | RegexOptions.IgnoreCase), translations, LocalizeLastArgument: true));
     }
 
     /// <summary>
@@ -903,6 +975,12 @@ public static class LogLocalizer
                         {
                             args[i - 1] = match.Groups[i].Value;
                         }
+
+                        if (rule.LocalizeLastArgument)
+                        {
+                            args[^1] = Localize((string)args[^1], targetCulture);
+                        }
+
                         try
                         {
                             return string.Format(targetCulture, template, args);

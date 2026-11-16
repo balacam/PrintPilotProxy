@@ -266,6 +266,11 @@
 <data name="Sec.Check.Sec007.MsgPass" xml:space="preserve"><value>Konfiguracja jest prawidłowa.</value></data>
 <data name="Sec.Check.Sec007.MsgFail" xml:space="preserve"><value>{0} błędów(ów) konfiguracji: {1}</value></data>
 <data name="Sec.Check.Sec007.Fix" xml:space="preserve"><value>Napraw powyższe błędy konfiguracji.</value></data>
+<data name="Sec.Check.Sec008.Name" xml:space="preserve"><value>Hosty docelowe ograniczone</value></data>
+<data name="Sec.Check.Sec008.Desc" xml:space="preserve"><value>Opcjonalnie przez serwer proxy powinny być osiągalne tylko określone hosty docelowe.</value></data>
+<data name="Sec.Check.Sec008.MsgPass" xml:space="preserve"><value>Miejsca docelowe są ograniczone do {0} dozwolonych wpisów hostów.</value></data>
+<data name="Sec.Check.Sec008.MsgOff" xml:space="preserve"><value>Hosty docelowe nie są ograniczone: dozwolony klient może połączyć się z dowolnym hostem, także wewnętrznym, na dozwolonym porcie.</value></data>
+<data name="Sec.Check.Sec008.FixOff" xml:space="preserve"><value>Opcjonalnie: wpisz dozwolone miejsca docelowe w config.json (security.allowedDestinationHosts), ustaw security.destinationHostRestrictionsEnabled na true i uruchom ponownie serwer proxy.</value></data>
 
   <data name="Net.SecurityAndAccess" xml:space="preserve"><value>Bezpieczeństwo i dostęp</value></data>
   <data name="Net.SecurityAndAccessDesc" xml:space="preserve"><value>Skonfiguruj reguły dostępu klientów i ograniczenia portów docelowych.</value></data>

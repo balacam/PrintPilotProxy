@@ -266,6 +266,11 @@
 <data name="Sec.Check.Sec007.MsgPass" xml:space="preserve"><value>Configurația este validă.</value></data>
 <data name="Sec.Check.Sec007.MsgFail" xml:space="preserve"><value>{0} erori de configurație: {1}</value></data>
 <data name="Sec.Check.Sec007.Fix" xml:space="preserve"><value>Remediați erorile de configurație de mai sus.</value></data>
+<data name="Sec.Check.Sec008.Name" xml:space="preserve"><value>Gazde de destinație restricționate</value></data>
+<data name="Sec.Check.Sec008.Desc" xml:space="preserve"><value>Opțional, prin proxy ar trebui să fie accesibile doar anumite gazde de destinație.</value></data>
+<data name="Sec.Check.Sec008.MsgPass" xml:space="preserve"><value>Destinațiile sunt limitate la {0} intrări de gazdă permise.</value></data>
+<data name="Sec.Check.Sec008.MsgOff" xml:space="preserve"><value>Gazdele de destinație nu sunt restricționate: un client permis poate ajunge la orice gazdă, inclusiv interne, pe un port permis.</value></data>
+<data name="Sec.Check.Sec008.FixOff" xml:space="preserve"><value>Opțional: enumerați destinațiile permise în config.json (security.allowedDestinationHosts), setați security.destinationHostRestrictionsEnabled la true, apoi reporniți proxy-ul.</value></data>
 
   <data name="Net.SecurityAndAccess" xml:space="preserve"><value>Securitate și acces</value></data>
   <data name="Net.SecurityAndAccessDesc" xml:space="preserve"><value>Configurați regulile de acces client și restricțiile de porturi destinație.</value></data>

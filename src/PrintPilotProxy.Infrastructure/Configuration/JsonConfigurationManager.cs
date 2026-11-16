@@ -18,6 +18,10 @@ namespace PrintPilotProxy.Infrastructure.Configuration
         private readonly ILogger<JsonConfigurationManager> _logger;
         private readonly SemaphoreSlim _semaphore = new SemaphoreSlim(1, 1);
         private readonly JsonSerializerOptions _jsonOptions;
+        // Reason of the last unreadable-file error that was logged (accessed under _semaphore).
+        private string? _lastUnreadableReason;
+        // File and reason of the last PX-03 fail-closed warning that was logged (accessed under _semaphore).
+        private string? _lastFailClosedWarning;
 
         public JsonConfigurationManager(
             IPlatformPathProvider pathProvider,
@@ -38,6 +42,103 @@ namespace PrintPilotProxy.Infrastructure.Configuration
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: true) }
         };
+
+        /// <summary>Parses the file text; anything that is not a JSON object is reported as an unreadable file.</summary>
+        private static JsonDocument ParseDocument(string json, string sourcePath)
+        {
+            JsonDocument document;
+            try
+            {
+                document = JsonDocument.Parse(json);
+            }
+            catch (JsonException ex)
+            {
+                throw new ConfigurationUnreadableException(sourcePath, ex.Message, ex);
+            }
+
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                var kind = document.RootElement.ValueKind;
+                document.Dispose();
+                throw new ConfigurationUnreadableException(sourcePath, $"the file holds a JSON {kind.ToString().ToLowerInvariant()}, not an object");
+            }
+
+            return document;
+        }
+
+        /// <summary>
+        /// Turns file text into a configuration: missing sections get their defaults, except that access control fails
+        /// closed (PX-03). Used for config.json, backups being restored and imported files alike, because each of them
+        /// can end up as the live configuration.
+        /// </summary>
+        private ProxyConfiguration Deserialize(string json, JsonElement root, string sourcePath)
+        {
+            ProxyConfiguration config;
+            try
+            {
+                config = JsonSerializer.Deserialize<ProxyConfiguration>(json, ReadOptions)
+                         ?? throw new ConfigurationUnreadableException(sourcePath, "the file holds no configuration");
+            }
+            catch (JsonException ex)
+            {
+                throw new ConfigurationUnreadableException(sourcePath, ex.Message, ex);
+            }
+
+            NormalizeMissingSections(config);
+            ApplyFailClosedClientAccess(root, config, sourcePath);
+            return config;
+        }
+
+        private ProxyConfiguration Deserialize(string json, string sourcePath)
+        {
+            using var document = ParseDocument(json, sourcePath);
+            return Deserialize(json, document.RootElement, sourcePath);
+        }
+
+        /// <summary>
+        /// PX-03: the model's default client access mode is AllowAll, so a file that lost its <c>clientAccess</c>
+        /// section, or its <c>mode</c>, would otherwise open the proxy to every client. Such a file is loaded as
+        /// AllowList instead, keeping whatever allowed clients it does list. A file that states AllowAll keeps it.
+        /// The check looks at the same property names the deserializer reads (camelCase, case-sensitive), so it agrees
+        /// with what was actually read.
+        /// </summary>
+        private void ApplyFailClosedClientAccess(JsonElement root, ProxyConfiguration config, string sourcePath)
+        {
+            string? reason = null;
+            if (!root.TryGetProperty("clientAccess", out var clientAccess) || clientAccess.ValueKind == JsonValueKind.Null)
+            {
+                reason = "has no clientAccess section";
+            }
+            else if (clientAccess.ValueKind == JsonValueKind.Object && !clientAccess.TryGetProperty("mode", out _))
+            {
+                reason = "has a clientAccess section without a mode";
+            }
+
+            if (reason is null)
+            {
+                if (string.Equals(sourcePath, _pathProvider.ConfigurationFilePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    _lastFailClosedWarning = null;
+                }
+
+                return;
+            }
+
+            config.ClientAccess.Mode = ClientAccessMode.AllowList;
+
+            // config.json is loaded every few seconds while the management app is open; say it once per file and reason.
+            var key = sourcePath + "|" + reason;
+            if (string.Equals(_lastFailClosedWarning, key, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _lastFailClosedWarning = key;
+            _logger.LogWarning(
+                "The configuration file {Path} {Reason}. Client access is treated as AllowList (deny by default) with the {Count} allowed client entries it lists," +
+                "instead of the AllowAll default. Set clientAccess.mode explicitly (AllowList or AllowAll) to make this choice yourself.",
+                sourcePath, reason, config.ClientAccess.AllowedClients.Count);
+        }
 
         private static void NormalizeMissingSections(ProxyConfiguration config)
         {
@@ -71,17 +172,20 @@ namespace PrintPilotProxy.Infrastructure.Configuration
                 }
 
                 string json = await File.ReadAllTextAsync(filePath, cancellationToken);
-                using var document = JsonDocument.Parse(json);
+                using var document = ParseDocument(json, filePath);
                 var root = document.RootElement;
-                
+
                 int schemaVersion = 1;
-                if (root.TryGetProperty("schemaVersion", out var versionElement) && versionElement.ValueKind == JsonValueKind.Number)
+                if (root.TryGetProperty("schemaVersion", out var versionElement) && versionElement.ValueKind == JsonValueKind.Number &&
+                    versionElement.TryGetInt32(out var parsedVersion))
                 {
-                    schemaVersion = versionElement.GetInt32();
+                    schemaVersion = parsedVersion;
                 }
 
-                var config = JsonSerializer.Deserialize<ProxyConfiguration>(json, ReadOptions) ?? new ProxyConfiguration();
-                NormalizeMissingSections(config);
+                // Nothing on this path writes the file (only the schema migration below does), so a fail-closed
+                // default applied here is not persisted behind the administrator's back.
+                var config = Deserialize(json, root, filePath);
+                _lastUnreadableReason = null;
 
                 if (schemaVersion < 2)
                 {
@@ -134,6 +238,23 @@ namespace PrintPilotProxy.Infrastructure.Configuration
                 }
 
                 return config;
+            }
+            catch (ConfigurationUnreadableException ex)
+            {
+                // Logged without the stack trace: the reason is the parser message, and the caller decides what to do.
+                // The management app polls the configuration, so the same unreadable file is reported once, not every
+                // few seconds; a different reason is reported again.
+                if (!string.Equals(_lastUnreadableReason, ex.Message, StringComparison.Ordinal))
+                {
+                    _lastUnreadableReason = ex.Message;
+                    _logger.LogError("Failed to load configuration. {Reason}", ex.Message);
+                }
+                else
+                {
+                    _logger.LogDebug("Failed to load configuration (unchanged). {Reason}", ex.Message);
+                }
+
+                throw;
             }
             catch (Exception ex)
             {
@@ -253,8 +374,7 @@ namespace PrintPilotProxy.Infrastructure.Configuration
                 }
 
                 string json = await File.ReadAllTextAsync(backupFilePath, cancellationToken);
-                var config = JsonSerializer.Deserialize<ProxyConfiguration>(json, _jsonOptions) 
-                    ?? throw new InvalidOperationException("Failed to deserialize backup configuration.");
+                var config = Deserialize(json, backupFilePath);
 
                 var validationResult = Validate(config);
                 if (validationResult.Count > 0)
@@ -311,8 +431,7 @@ namespace PrintPilotProxy.Infrastructure.Configuration
                 }
 
                 string json = await File.ReadAllTextAsync(importPath, cancellationToken);
-                var config = JsonSerializer.Deserialize<ProxyConfiguration>(json, _jsonOptions)
-                    ?? throw new InvalidOperationException("Failed to deserialize import configuration.");
+                var config = Deserialize(json, importPath);
                 
                 var validationResult = Validate(config);
                 if (validationResult.Count > 0)

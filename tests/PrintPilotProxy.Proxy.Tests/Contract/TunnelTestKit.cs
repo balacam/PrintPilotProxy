@@ -34,8 +34,11 @@ internal static class TunnelTestKit
         public void Dispose() => Client.Dispose();
     }
 
-    /// <summary>Opens a connection to the proxy and sends <c>CONNECT host:port</c>, returning the parsed response head.</summary>
-    public static async Task<ConnectResponse> ConnectAsync(IPAddress proxyAddress, int proxyPort, int targetPort, string? proxyAuthorization = null)
+    /// <summary>
+    /// Opens a connection to the proxy and sends <c>CONNECT host:port</c>, returning the parsed response head. The target
+    /// host defaults to the echo server's loopback address; a name or a bracketed IPv6 literal can be passed instead.
+    /// </summary>
+    public static async Task<ConnectResponse> ConnectAsync(IPAddress proxyAddress, int proxyPort, int targetPort, string? proxyAuthorization = null, string targetHost = "127.0.0.1")
     {
         var client = new TcpClient(proxyAddress.AddressFamily);
         try
@@ -43,8 +46,8 @@ internal static class TunnelTestKit
             await client.ConnectAsync(proxyAddress, proxyPort).WaitAsync(Timeout);
             var stream = client.GetStream();
             var request = new StringBuilder()
-                .Append($"CONNECT 127.0.0.1:{targetPort} HTTP/1.1\r\n")
-                .Append($"Host: 127.0.0.1:{targetPort}\r\n");
+                .Append($"CONNECT {targetHost}:{targetPort} HTTP/1.1\r\n")
+                .Append($"Host: {targetHost}:{targetPort}\r\n");
             if (proxyAuthorization is not null)
             {
                 request.Append($"Proxy-Authorization: {proxyAuthorization}\r\n");

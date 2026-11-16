@@ -6,6 +6,8 @@ Source `154a97a`: the distinction between fresh allow-list defaults and model de
 
 Update 2026-11-16 (uncommitted phase 1 work): the "net8.0 scope" above is superseded; the solution targets .NET 10. Engine supervision, address-change rebinding and the test path seams are documented in `docs/ARCHITECTURE.md`, `docs/CONFIGURATION.md` and `docs/TESTING.md`.
 
+Update 2026-11-16 (uncommitted phase 2 work): PX-03 (fail-closed client access) and PX-05 (optional destination host allow list, name-based) are implemented and documented in `docs/SECURITY.md` and `docs/CONFIGURATION.md`; logging levels, firewall rules, the unreadable-configuration path and the build/packaging split are documented in `docs/TROUBLESHOOTING.md`, `docs/ADMINISTRATION.md`, `docs/DEPLOYMENT.md`, `docs/BUILD.md` and `docs/ARCHITECTURE.md`. `docs/CONFIGURATION.md` now states that file property names are camelCase and case-sensitive (its tables use the class names). `RELEASE.md` and `docs/archive/` describe 0.1.0 and were not changed.
+
 ## Historical audit record
 
 ## Executive Summary

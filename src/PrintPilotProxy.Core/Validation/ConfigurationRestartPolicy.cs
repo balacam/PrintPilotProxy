@@ -6,6 +6,12 @@ namespace PrintPilotProxy.Core.Validation;
 /// Decides whether a configuration change only takes effect after the proxy engine restarts.
 /// The engine reads its configuration once in StartAsync, so every setting it consults while
 /// serving requests must be listed here (PROXY-003).
+/// <para>
+/// Not listed on purpose: <c>Security.DestinationHostRestrictionsEnabled</c> and <c>Security.AllowedDestinationHosts</c>.
+/// The engine reads them from the access control list on every request, and the service refreshes that list on every
+/// configuration apply, so they take effect without dropping open tunnels. <c>Logging</c> settings are applied by the
+/// service itself.
+/// </para>
 /// </summary>
 public static class ConfigurationRestartPolicy
 {

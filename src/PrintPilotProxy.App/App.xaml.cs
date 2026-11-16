@@ -231,6 +231,10 @@ public partial class App : Application
         services.AddSingleton(typeof(ILogger<>), typeof(Microsoft.Extensions.Logging.Abstractions.NullLogger<>));
         PrintPilotProxy.Infrastructure.InfrastructureServiceExtensions.AddInfrastructureServices(services);
         services.AddSingleton<IpcClientService>();
+        // One status poll for the whole app (see StatusPoller). Created with the main view model on the UI thread,
+        // which is where its dispatcher timer ticks.
+        services.AddTransient<IPollingTimer, DispatcherPollingTimer>();
+        services.AddSingleton<StatusPoller>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
         services.AddTransient<DashboardViewModel>();

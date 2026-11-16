@@ -24,6 +24,8 @@ public class MainViewModelNavigationTests
         services.AddLogging();
         PrintPilotProxy.Infrastructure.InfrastructureServiceExtensions.AddInfrastructureServices(services);
         services.AddSingleton(ipcService);
+        services.AddTransient<IPollingTimer, DispatcherPollingTimer>();
+        services.AddSingleton<StatusPoller>();
         services.AddSingleton<MainViewModel>();
         services.AddTransient<DashboardViewModel>();
         services.AddTransient<NetworkSettingsViewModel>();
@@ -296,6 +298,8 @@ public class MainViewModelNavigationTests
                 services.AddLogging();
                 PrintPilotProxy.Infrastructure.InfrastructureServiceExtensions.AddInfrastructureServices(services);
                 services.AddSingleton<IpcClientService>();
+                services.AddTransient<IPollingTimer, DispatcherPollingTimer>();
+                services.AddSingleton<StatusPoller>();
                 services.AddSingleton<MainViewModel>();
                 var sp = services.BuildServiceProvider();
 

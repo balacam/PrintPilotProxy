@@ -84,19 +84,31 @@ if (Test-Path $ServiceExe) {
     }
 
     Write-Host "Configuring Windows Firewall..."
-    # Remove existing dynamic rules if any
+    # The same two rules, under the same names, that the service manages itself (ManagedFirewallRules): inbound TCP on
+    # the proxy port and inbound UDP 37421 for discovery, for the service executable, every profile. They only bridge
+    # the time until the service applies its configuration, which replaces both by name (netsh deletes every rule with
+    # a name) and narrows the remote addresses to the allow list. Deleting first also removes the all-protocol rules of
+    # 1.0.2 and earlier, including the one for PrintPilotProxy.App.exe, which never accepts network connections.
     netsh advfirewall firewall delete rule name="PrintPilotProxy" 2>$null
     netsh advfirewall firewall delete rule name="PrintPilotProxy Discovery (UDP-In)" 2>$null
-    
-    # Create static rule for the Service
-    netsh advfirewall firewall add rule name="PrintPilotProxy" dir=in action=allow program="`"$ServiceExe`"" protocol=any profile=any
-    
-    # Create static rule for the App
-    $AppExe = Join-Path $InstallDir "PrintPilotProxy.App.exe"
-    if (Test-Path $AppExe) {
-        netsh advfirewall firewall add rule name="PrintPilotProxy" dir=in action=allow program="`"$AppExe`"" protocol=any profile=any
+
+    # An upgrade keeps config.json, so its listener port wins over the default.
+    $ProxyPort = 3128
+    $ConfigFile = Join-Path $DataDir "config.json"
+    if (Test-Path $ConfigFile) {
+        try {
+            $configuredPort = (Get-Content $ConfigFile -Raw | ConvertFrom-Json).listener.port
+            if ($configuredPort -is [int] -or $configuredPort -is [long]) {
+                if ($configuredPort -ge 1 -and $configuredPort -le 65535) { $ProxyPort = [int]$configuredPort }
+            }
+        } catch {
+            Write-Warning "Could not read the listener port from $ConfigFile; using $ProxyPort until the service applies its own rule."
+        }
     }
-    
+
+    netsh advfirewall firewall add rule name="PrintPilotProxy" dir=in action=allow program="`"$ServiceExe`"" protocol=TCP localport=$ProxyPort profile=any
+    netsh advfirewall firewall add rule name="PrintPilotProxy Discovery (UDP-In)" dir=in action=allow program="`"$ServiceExe`"" protocol=UDP localport=37421 profile=any
+
     # Start the service
     Write-Host "Starting PrintPilotProxy service..."
     Start-Service -Name $ServiceName

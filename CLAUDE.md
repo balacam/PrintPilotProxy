@@ -11,11 +11,11 @@ dotnet build PrintPilotProxy.sln --configuration Release --no-restore
 dotnet test PrintPilotProxy.sln --configuration Release --no-build
 ```
 
-There is no CI in this repo (the workflow was removed on 2026-10-18 because GitHub Actions did not start on this account); run the commands above locally before pushing (`scripts/verify.ps1` runs all three; `scripts/hooks/pre-push` is an opt-in sample hook, see `docs/DEVELOPMENT.md`). Tests must not write to `C:\ProgramData\PrintPilotProxy`: give the engine a temporary `IPlatformPathProvider`. Packaging and release: `docs/BUILD.md`, `RELEASE.md`, `src/PrintPilotProxy.Installer`.
+There is no CI in this repo (the workflow was removed on 2026-10-18 because GitHub Actions did not start on this account); run the commands above locally before pushing (`scripts/verify.ps1` runs all three; `scripts/hooks/pre-push` is an opt-in sample hook, see `docs/DEVELOPMENT.md`). Tests must not write to `C:\ProgramData\PrintPilotProxy`: give the engine a temporary `IPlatformPathProvider`. Packaging and release: `docs/BUILD.md`, `RELEASE.md`, `src/PrintPilotProxy.Installer`. The solution build skips the installer project and never writes into `publish\` (released artifacts live there); only `deploy/pack.ps1` produces them, and it deletes and regenerates everything in `publish\`, so do not run it casually.
 
 ## Layout
 
-`src/`: `Core` (platform-neutral domain), `Proxy` (engine wrapping Unobtanium Web Proxy), `Infrastructure` (IPC, I/O, security), `Service` (Windows Service host), `App` (WPF UI), `Cli`, `Installer`. Tests are in `tests/PrintPilotProxy.*.Tests`. The App talks to the Service over Named Pipes. Config lives in `C:\ProgramData\PrintPilotProxy\config.json`.
+`src/`: `Core` (platform-neutral domain), `Proxy` (engine wrapping Unobtanium Web Proxy), `Infrastructure` (IPC, I/O, security), `Service` (Windows Service host), `App` (WPF UI), `Cli`, `Installer`. Tests are in `tests/PrintPilotProxy.*.Tests` (Core, Proxy, Infrastructure, Service, App). The App talks to the Service over Named Pipes. Config lives in `C:\ProgramData\PrintPilotProxy\config.json`.
 
 ## Rules that are easy to get wrong
 

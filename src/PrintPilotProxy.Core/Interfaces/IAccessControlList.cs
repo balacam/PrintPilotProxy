@@ -19,6 +19,14 @@ public interface IAccessControlList
     bool IsDestinationPortAllowed(int port);
 
     /// <summary>
+    /// Returns whether the requested destination host is allowed: always true while
+    /// <c>Security.DestinationHostRestrictionsEnabled</c> is off, otherwise true only when the host matches an entry of
+    /// <c>Security.AllowedDestinationHosts</c>. <paramref name="host"/> is the host the client asked for; it is never
+    /// resolved.
+    /// </summary>
+    bool IsDestinationHostAllowed(string host);
+
+    /// <summary>
     /// Refreshes the ACL from the current configuration.
     /// </summary>
     void Refresh(Models.ProxyConfiguration configuration);

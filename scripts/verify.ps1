@@ -5,8 +5,8 @@ Local pre-push verification: restore, Release build and tests of PrintPilotProxy
 .DESCRIPTION
 This repository has no CI, so this script is the gate before a push. It stops at the first failing step and exits
 with a non-zero code. The solution is always named explicitly: the folder may also contain a .slnx, and a bare
-`dotnet build` then fails with MSB1011. Building the solution also builds the WiX installer project, which packages
-whatever is in publish\staging (see docs/BUILD.md).
+`dotnet build` then fails with MSB1011. The solution build skips the WiX installer project, so this works on a fresh
+clone and never writes into publish\ (released artifacts); deploy/pack.ps1 is the only path that does (docs/BUILD.md).
 
 .PARAMETER SkipTests
 Restore and build only.

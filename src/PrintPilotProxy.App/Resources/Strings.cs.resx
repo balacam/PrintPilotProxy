@@ -266,6 +266,11 @@
 <data name="Sec.Check.Sec007.MsgPass" xml:space="preserve"><value>Konfigurace je platná.</value></data>
 <data name="Sec.Check.Sec007.MsgFail" xml:space="preserve"><value>{0} chyb konfigurace: {1}</value></data>
 <data name="Sec.Check.Sec007.Fix" xml:space="preserve"><value>Opravte výše uvedené chyby konfigurace.</value></data>
+<data name="Sec.Check.Sec008.Name" xml:space="preserve"><value>Cílové hostitele omezeni</value></data>
+<data name="Sec.Check.Sec008.Desc" xml:space="preserve"><value>Volitelně by přes proxy měli být dostupní jen určití cíloví hostitelé.</value></data>
+<data name="Sec.Check.Sec008.MsgPass" xml:space="preserve"><value>Cíle jsou omezeny na {0} povolených položek hostitelů.</value></data>
+<data name="Sec.Check.Sec008.MsgOff" xml:space="preserve"><value>Cíloví hostitelé nejsou omezeni: povolený klient se na povoleném portu dostane k libovolnému hostiteli, i k interním.</value></data>
+<data name="Sec.Check.Sec008.FixOff" xml:space="preserve"><value>Volitelně: uveďte povolené cíle v config.json (security.allowedDestinationHosts), nastavte security.destinationHostRestrictionsEnabled na true a restartujte proxy.</value></data>
 
   <data name="Net.SecurityAndAccess" xml:space="preserve"><value>Zabezpečení a přístup</value></data>
   <data name="Net.SecurityAndAccessDesc" xml:space="preserve"><value>Konfigurace pravidel přístupu klientů a omezení cílových portů.</value></data>

@@ -266,6 +266,11 @@
 <data name="Sec.Check.Sec007.MsgPass" xml:space="preserve"><value>Конфигурацията е валидна.</value></data>
 <data name="Sec.Check.Sec007.MsgFail" xml:space="preserve"><value>{0} грешки в конфигурацията: {1}</value></data>
 <data name="Sec.Check.Sec007.Fix" xml:space="preserve"><value>Отстранете горните грешки в конфигурацията.</value></data>
+<data name="Sec.Check.Sec008.Name" xml:space="preserve"><value>Целевите хостове са ограничени</value></data>
+<data name="Sec.Check.Sec008.Desc" xml:space="preserve"><value>По избор през проксито трябва да са достъпни само определени целеви хостове.</value></data>
+<data name="Sec.Check.Sec008.MsgPass" xml:space="preserve"><value>Целите са ограничени до {0} разрешени записа за хостове.</value></data>
+<data name="Sec.Check.Sec008.MsgOff" xml:space="preserve"><value>Целевите хостове не са ограничени: разрешен клиент може да достигне всеки хост, включително вътрешни, на разрешен порт.</value></data>
+<data name="Sec.Check.Sec008.FixOff" xml:space="preserve"><value>По избор: посочете разрешените цели в config.json (security.allowedDestinationHosts), задайте security.destinationHostRestrictionsEnabled на true и рестартирайте проксито.</value></data>
 
   <data name="Net.SecurityAndAccess" xml:space="preserve"><value>Сигурност и достъп</value></data>
   <data name="Net.SecurityAndAccessDesc" xml:space="preserve"><value>Конфигурирайте правилата за достъп на клиенти и ограниченията за целеви портове.</value></data>
