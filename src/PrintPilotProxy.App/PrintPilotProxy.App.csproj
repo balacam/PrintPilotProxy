@@ -25,9 +25,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\PrintPilotProxy.App.Core\PrintPilotProxy.App.Core.csproj" />
     <ProjectReference Include="..\PrintPilotProxy.Core\PrintPilotProxy.Core.csproj" />
     <ProjectReference Include="..\PrintPilotProxy.Proxy\PrintPilotProxy.Proxy.csproj" />
     <ProjectReference Include="..\PrintPilotProxy.Infrastructure\PrintPilotProxy.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PrintPilotProxy.App.Tests" />
   </ItemGroup>
 
 </Project>

@@ -28,7 +28,7 @@ public class ConfigurationRoundTripTests
     private static ProxyConfiguration Stored()
     {
         var config = new ProxyConfiguration();
-        config.Listener = new ListenerSettings { Mode = ListenerMode.Auto, Port = 3128 };
+        config.Listener = new ListenerSettings { Mode = ListenerMode.AllInterfaces, Port = 3128 };
         config.ClientAccess.Mode = ClientAccessMode.AllowList;
         config.ClientAccess.AllowedClients.Add(new AllowedClient { Name = "PC", IpOrCidr = "192.168.1.10", Enabled = true });
         config.Security.DestinationHostRestrictionsEnabled = true;
@@ -92,7 +92,9 @@ public class ConfigurationRoundTripTests
         await vm.ApplyCommand.ExecuteAsync(null);
 
         vm.StatusIsError.Should().BeFalse(vm.StatusMessage);
-        ShouldKeepTheHostRestriction(SingleSent());
+        var sent = SingleSent();
+        ShouldKeepTheHostRestriction(sent);
+        sent.Listener.Mode.Should().Be(ListenerMode.AllInterfaces);
     }
 
     [Fact]

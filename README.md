@@ -39,15 +39,15 @@ graph LR
 - **Client Access Control (ACL)**: Restrict access by IP or CIDR ranges.
 - **Destination Port Restrictions**: Only allow connections to required ports (e.g., 80, 443).
 - **Background service**: Windows Service, systemd unit on Linux, launchd daemon on macOS.
-- **WPF Management Interface** (Windows): Graphical interface for configuration and monitoring.
-- **Command-line management** (`printpilotproxy`, all platforms): everything the management app does, scriptable, with `--json` output. See [docs/CLI.md](docs/CLI.md).
+- **Desktop management**: WPF in the Windows installer and an Avalonia app for Windows, Linux and macOS. Both share the management logic and 13 interface languages.
+- **Command-line management**: Scriptable management on all three operating systems, with English help and `--json` output. See [docs/CLI.md](docs/CLI.md).
 - **Security Audits**: Automated checks to ensure your configuration is secure.
 
 ## Supported Platforms
 
-- **Windows**: Fully supported (Windows Service, WPF UI, CLI).
-- **Linux** (x64, arm64): service (systemd) and CLI, headless, no GUI. Exercised in a container during development, not yet on a physical server. See [docs/LINUX.md](docs/LINUX.md).
-- **macOS** (x64, arm64): service (launchd) and CLI. Compiled and unit-tested only; not yet run on a Mac. Unsigned, no `.pkg`.
+- **Windows** (x64): Windows Service, WPF desktop app and CLI. The Avalonia app can also be run from source.
+- **Linux** (x64, arm64): systemd service and CLI. The optional desktop archive includes the Avalonia app for an X11 or XWayland session. See [docs/LINUX.md](docs/LINUX.md).
+- **macOS** (Intel, Apple Silicon): launchd service and CLI, with an optional Avalonia `.app` bundle. See [docs/LINUX.md](docs/LINUX.md#macos).
 
 ## Quick Start
 
@@ -64,7 +64,7 @@ Take your system from nothing installed to PrintPilot using the proxy with these
 
 ## Configuration Overview
 
-Configuration is stored in `C:\ProgramData\PrintPilotProxy\config.json` on Windows, `/etc/printpilotproxy/config.json` on Linux and `/Library/Application Support/PrintPilotProxy/config.json` on macOS. Manage it with the WPF UI (Windows) or the `printpilotproxy` command, or edit it directly.
+Configuration is stored in `C:\ProgramData\PrintPilotProxy\config.json` on Windows, `/etc/printpilotproxy/config.json` on Linux and `/Library/Application Support/PrintPilotProxy/config.json` on macOS. The local desktop app and CLI use the same service configuration.
 
 On a headless Linux server: `sudo ./install.sh` from the release archive, then `printpilotproxy clients add <client-ip>` and `printpilotproxy status` ([walkthrough](docs/LINUX.md#headless-linux-server-walkthrough)).
 

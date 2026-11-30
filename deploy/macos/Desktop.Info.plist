@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key>
+    <string>PrintPilotProxy.Desktop</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.printpilotproxy.desktop</string>
+    <key>CFBundleDisplayName</key>
+    <string>PrintPilotProxy</string>
+    <key>CFBundleName</key>
+    <string>PrintPilotProxy</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>__VERSION__</string>
+    <key>CFBundleVersion</key>
+    <string>__VERSION__</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+</dict>
+</plist>

@@ -21,11 +21,16 @@
 
 .PARAMETER OutputDir
     Defaults to <repo>\publish.
+.PARAMETER IncludeDesktop
+    Adds the Avalonia management app. Desktop archives have their own names and checksums.
 #>
 param (
+    [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string]$Version,
+    [ValidateSet("linux-x64", "linux-arm64", "osx-x64", "osx-arm64")]
     [string[]]$RuntimeIdentifiers = @("linux-x64", "linux-arm64", "osx-x64", "osx-arm64"),
-    [string]$OutputDir
+    [string]$OutputDir,
+    [switch]$IncludeDesktop
 )
 $ErrorActionPreference = "Stop"
 
@@ -36,12 +41,15 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     $Version = $props.Project.PropertyGroup.Version.Trim()
 }
 
-New-Item $OutputDir -ItemType Directory -Force | Out-Null
-$stagingRoot = Join-Path $OutputDir "unix-staging"
-if (Test-Path $stagingRoot) { Remove-Item $stagingRoot -Recurse -Force }
+$output = New-Item $OutputDir -ItemType Directory -Force
+$OutputDir = $output.FullName
+$stageName = "unix-staging-$([Guid]::NewGuid().ToString('N'))"
+$stagingRoot = [IO.Path]::GetFullPath((Join-Path $OutputDir $stageName))
+$suffix = if ($IncludeDesktop) { "-desktop" } else { "" }
 
 # Files the archive must mark executable (relative to the package root, forward slashes).
-$executables = @("service/PrintPilotProxy.Service", "cli/printpilotproxy", "install.sh", "uninstall.sh")
+$executables = @("service/PrintPilotProxy.Service", "cli/printpilotproxy", "install.sh", "uninstall.sh",
+                 "desktop/PrintPilotProxy.Desktop", "desktop/PrintPilotProxy.app/Contents/MacOS/PrintPilotProxy.Desktop")
 
 function Add-TarTree([System.Formats.Tar.TarWriter]$writer, [string]$folder, [string]$prefix) {
     $dirEntry = [System.Formats.Tar.PaxTarEntry]::new([System.Formats.Tar.TarEntryType]::Directory, "$prefix/")
@@ -76,7 +84,7 @@ function Add-TarTree([System.Formats.Tar.TarWriter]$writer, [string]$folder, [st
 
 $hashes = @()
 foreach ($rid in $RuntimeIdentifiers) {
-    $package = "printpilotproxy-$Version-$rid"
+    $package = "printpilotproxy-$Version-$rid$suffix"
     $stage = Join-Path $stagingRoot $package
     Write-Host "==> $rid" -ForegroundColor Cyan
     foreach ($part in @(@{ Name = "service"; Project = "src/PrintPilotProxy.Service/PrintPilotProxy.Service.csproj" },
@@ -89,6 +97,23 @@ foreach ($rid in $RuntimeIdentifiers) {
 
     # The Unix command name. The apphost embeds the assembly name, not its own file name, so a rename is safe.
     Move-Item (Join-Path $stage "cli/PrintPilotProxy.Cli") (Join-Path $stage "cli/printpilotproxy") -Force
+
+    if ($IncludeDesktop) {
+        $desktopDir = Join-Path $stage "desktop"
+        $desktopOutput = if ($rid.StartsWith("osx")) {
+            Join-Path $desktopDir "PrintPilotProxy.app/Contents/MacOS"
+        } else { $desktopDir }
+        dotnet publish (Join-Path $rootDir "src/PrintPilotProxy.Desktop/PrintPilotProxy.Desktop.csproj") `
+            -c Release -r $rid --self-contained true -p:Version=$Version -p:DebugType=none `
+            -p:GenerateDocumentationFile=false -o $desktopOutput
+        if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for desktop $rid" }
+
+        if ($rid.StartsWith("osx")) {
+            $plist = [IO.File]::ReadAllText((Join-Path $rootDir "deploy/macos/Desktop.Info.plist"))
+            $plistPath = Join-Path $desktopDir "PrintPilotProxy.app/Contents/Info.plist"
+            [IO.File]::WriteAllText($plistPath, $plist.Replace("__VERSION__", $Version))
+        }
+    }
 
     if ($rid.StartsWith("linux")) {
         Copy-Item (Join-Path $rootDir "deploy/linux/install.sh") $stage
@@ -108,7 +133,7 @@ foreach ($rid in $RuntimeIdentifiers) {
         [System.IO.File]::WriteAllText($_.FullName, $text, [System.Text.UTF8Encoding]::new($false))
     }
 
-    $archive = Join-Path $OutputDir "PrintPilotProxy-$Version-$rid.tar.gz"
+    $archive = Join-Path $OutputDir "PrintPilotProxy-$Version-$rid$suffix.tar.gz"
     $file = [System.IO.File]::Create($archive)
     try {
         $gzip = [System.IO.Compression.GZipStream]::new($file, [System.IO.Compression.CompressionLevel]::Optimal)
@@ -122,6 +147,9 @@ foreach ($rid in $RuntimeIdentifiers) {
     Write-Host "    $archive" -ForegroundColor Green
 }
 
-$hashes | Out-File -FilePath (Join-Path $OutputDir "SHA256SUMS-unix.txt") -Encoding utf8
-Remove-Item $stagingRoot -Recurse -Force
+$hashes | Out-File -FilePath (Join-Path $OutputDir "SHA256SUMS-unix$suffix.txt") -Encoding utf8
+if ([IO.Path]::GetDirectoryName($stagingRoot) -eq $OutputDir.TrimEnd('\', '/') -and
+    (Test-Path -LiteralPath $stagingRoot -PathType Container)) {
+    Remove-Item -LiteralPath $stagingRoot -Recurse -Force
+}
 Write-Host "==> Unix packages complete." -ForegroundColor Green

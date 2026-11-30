@@ -44,6 +44,7 @@ Because the background service runs under a different security context (`LocalSy
   - `BackupConfiguration`: copies config.json into the backup folder; the answer names the file.
   - `RestoreConfiguration`: payload is a backup file name from `GetBackups` (no folder, ends in `.json`); it is applied through the `UpdateConfiguration` path (validation, pre-change backup, restart if needed, rollback on failure).
   - `UpdateUpstreamProxy`: payload `{mode, host, port, username, password, keepPassword}`. The service encrypts `password` with its own data protector and applies the configuration as `UpdateConfiguration` does, so no client needs the protection key (on Linux/macOS only the service account can read it).
+  - `UpdateConfigurationWithUpstreamPassword`: payload `{configuration, upstreamPassword}`. Avalonia uses this mutation on Linux and macOS when replacing a password while saving network settings. The service protects the password before applying the complete configuration in one operation. This command requires the same permissions and explicit `clientAccess.mode` as `UpdateConfiguration`.
   - `StatusResponse` also carries `discoveryRunning`, `discoveryPort` and `platform`; `FirewallStatusResponse` carries `managed: false` where the service does not manage the firewall (Linux, macOS). All of these are additive: older clients ignore them, and an older service answers the new requests with "Unknown management request."
 
 ## 4. PrintPilot Client Integration

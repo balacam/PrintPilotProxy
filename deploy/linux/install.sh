@@ -74,6 +74,11 @@ install -d -m 0755 "${PREFIX}"
 staging="$(mktemp -d "${PREFIX}/.install.XXXXXX")"
 trap 'rm -rf "${staging}"' EXIT
 cp -R "${source_dir}/service" "${source_dir}/cli" "${staging}/"
+parts=(service cli docs)
+if [ -x "${source_dir}/desktop/PrintPilotProxy.Desktop" ]; then
+    cp -R "${source_dir}/desktop" "${staging}/"
+    parts+=(desktop)
+fi
 install -d -m 0755 "${staging}/docs"
 for doc in docs/LINUX.md docs/CLI.md README.md LICENSE THIRD-PARTY-NOTICES.md; do
     if [ -e "${source_dir}/${doc}" ]; then
@@ -82,7 +87,7 @@ for doc in docs/LINUX.md docs/CLI.md README.md LICENSE THIRD-PARTY-NOTICES.md; d
 done
 chmod 0755 "${staging}/service/PrintPilotProxy.Service" "${staging}/cli/printpilotproxy"
 chown -R root:root "${staging}"
-for part in service cli docs; do
+for part in "${parts[@]}"; do
     rm -rf "${PREFIX:?}/${part}.old"
     if [ -e "${PREFIX}/${part}" ]; then
         mv "${PREFIX}/${part}" "${PREFIX}/${part}.old"
@@ -126,3 +131,6 @@ Next steps:
   3. Check:                                        printpilotproxy status
   4. Open the firewall for TCP 3128 and UDP 37421 (not done by this script): see ${PREFIX}/docs/LINUX.md
 EOF
+if [ -x "${PREFIX}/desktop/PrintPilotProxy.Desktop" ]; then
+    echo "Open the desktop app from a graphical session: ${PREFIX}/desktop/PrintPilotProxy.Desktop"
+fi

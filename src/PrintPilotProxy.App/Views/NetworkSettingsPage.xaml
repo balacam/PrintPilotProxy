@@ -52,6 +52,12 @@
                 </Border>
 
                 <Border Style="{StaticResource InsetPanelStyle}" Margin="0,0,0,10">
+                    <RadioButton Content="{loc:Loc Key=Net.ModeAllInterfaces}"
+                                 GroupName="ListenerModeGroup"
+                                 IsChecked="{Binding ModeAllInterfaces}" />
+                </Border>
+
+                <Border Style="{StaticResource InsetPanelStyle}" Margin="0,0,0,10">
                     <StackPanel>
                         <RadioButton Content="{loc:Loc Key=Net.ModeAdapter}"
                                      GroupName="ListenerModeGroup"

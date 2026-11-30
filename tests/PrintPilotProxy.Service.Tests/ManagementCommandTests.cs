@@ -3,6 +3,8 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using FluentAssertions;
+using Moq;
+using PrintPilotProxy.Core.Interfaces;
 using PrintPilotProxy.Core.Models;
 using PrintPilotProxy.Infrastructure.Platform;
 using PrintPilotProxy.Infrastructure.Security;
@@ -110,6 +112,49 @@ public class ManagementCommandTests
         {
             if (Directory.Exists(keyFolder)) Directory.Delete(keyFolder, recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task ApplyWithUpstreamPassword_ProtectsThePasswordAndSavesInOneOperation()
+    {
+        const string password = "test-upstream-password";
+        var protector = new Mock<IDataProtector>();
+        protector.Setup(p => p.Protect(password)).Returns("encrypted-value");
+        await using var h = new WorkerHarness(protector.Object, null);
+        await h.SaveConfigAsync(WorkerHarness.ValidConfiguration());
+        await h.StartAsync();
+
+        var configuration = WorkerHarness.ValidConfiguration();
+        configuration.Security.AllowedDestinationPorts.Add(2525);
+        configuration.UpstreamProxy = new UpstreamProxySettings { Mode = UpstreamProxyMode.Manual, Host = "proxy.example" };
+        var payload = JsonSerializer.Serialize(new { Configuration = configuration, UpstreamPassword = password }, WorkerHarness.Json);
+        (await h.SendAsync(IpcMessageTypes.UpdateConfigurationWithUpstreamPassword, payload)).Type
+            .Should().Be(IpcMessageTypes.Success);
+
+        var stored = await h.ConfigManager.LoadAsync();
+        stored.Security.AllowedDestinationPorts.Should().Contain(2525);
+        stored.UpstreamProxy.ProtectedPassword.Should().Be("encrypted-value");
+        File.ReadAllText(h.Paths.ConfigurationFilePath).Should().NotContain(password);
+    }
+
+    [Fact]
+    public async Task ApplyWithUpstreamPassword_ProtectionFailureLeavesTheConfigurationUnchanged()
+    {
+        var protector = new Mock<IDataProtector>();
+        protector.Setup(p => p.Protect(Moq.It.IsAny<string>())).Throws(new System.Security.Cryptography.CryptographicException());
+        await using var h = new WorkerHarness(protector.Object, null);
+        await h.SaveConfigAsync(WorkerHarness.ValidConfiguration());
+        await h.StartAsync();
+        var original = File.ReadAllText(h.Paths.ConfigurationFilePath);
+
+        var configuration = WorkerHarness.ValidConfiguration();
+        configuration.Security.AllowedDestinationPorts.Add(2525);
+        configuration.UpstreamProxy = new UpstreamProxySettings { Mode = UpstreamProxyMode.Manual, Host = "proxy.example" };
+        var payload = JsonSerializer.Serialize(new { Configuration = configuration, UpstreamPassword = "replacement" }, WorkerHarness.Json);
+        var result = await h.SendAsync(IpcMessageTypes.UpdateConfigurationWithUpstreamPassword, payload);
+
+        result.Type.Should().Be(IpcMessageTypes.Error);
+        File.ReadAllText(h.Paths.ConfigurationFilePath).Should().Be(original);
     }
 
     [Fact]

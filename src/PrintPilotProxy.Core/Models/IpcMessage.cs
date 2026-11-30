@@ -1,7 +1,7 @@
 namespace PrintPilotProxy.Core.Models;
 
 /// <summary>
-/// Messages exchanged between the WPF application and the Windows Service via named pipes.
+/// Messages exchanged between local management clients and the service.
 /// </summary>
 public sealed class IpcMessage
 {
@@ -33,6 +33,8 @@ public static class IpcMessageTypes
     public const string RestartProxy = "RestartProxy";
     public const string GetConfiguration = "GetConfiguration";
     public const string UpdateConfiguration = "UpdateConfiguration";
+    /// <summary>Applies a complete configuration and a replacement upstream password in one operation.</summary>
+    public const string UpdateConfigurationWithUpstreamPassword = "UpdateConfigurationWithUpstreamPassword";
     public const string GetRecentRequests = "GetRecentRequests";
     public const string RunDiagnostics = "RunDiagnostics";
     public const string RunInternetTest = "RunInternetTest";

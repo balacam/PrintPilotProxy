@@ -11,7 +11,7 @@ flowchart TD
     end
 
     subgraph PrintPilotProxy Server
-        App[Management App\nWPF UI]
+        App[Management App\nWPF or Avalonia]
         Cli[printpilotproxy CLI]
         Service[Service
 Windows Service / systemd / launchd]
@@ -59,10 +59,9 @@ Windows Service / systemd / launchd]
    - **Listener addresses**: `ListenerAddressResolver` (Core) is the one place that turns the listener settings into addresses. The engine binds and rebinds with it and the service checks port availability on exactly those addresses.
    - **Address changes**: `INetworkChangeMonitor` (Core; Windows implementation `NetworkChangeMonitor` over `NetworkChange`, debounced 3 s) wakes the supervisor, which calls `IProxyEngine.RefreshListenersAsync`. In `Auto` and `SpecificAdapter` mode the engine closes listeners on vanished addresses and binds new ones, leaving listeners on unchanged addresses (and their open tunnels) alone; `AllInterfaces` and `SpecificAddress` are not rebound. A periodic pass every 30 s catches changes the OS did not report. A start waiting out its backoff is retried at once on an address change (DHCP arriving late after boot).
 
-4. **`PrintPilotProxy.App`**
-   - **Responsibility**: The graphical management application (WPF).
-   - **Details**: Uses `CommunityToolkit.Mvvm`. It does not manage the proxy directly; instead, it acts as a client that sends configuration updates and status requests to the Windows Service via IPC.
-   - **Status polling**: one `StatusPoller` (singleton) polls `GetStatus` every 5 s, and `GetConfiguration` only while a subscribed page needs it, and hands the snapshot to every subscribed view model (main window, Dashboard, Service). It runs only while someone is subscribed and never overlaps polls. It has no WPF dependency except the injected `IPollingTimer` (`DispatcherPollingTimer` in the app), so it can move with the view models to another UI toolkit.
+4. **`PrintPilotProxy.App`, `PrintPilotProxy.Desktop` and `PrintPilotProxy.App.Core`**
+   - **Responsibility**: The WPF and Avalonia consoles display and manage the local service through IPC. `App.Core` holds the view models, translation resources and typed IPC client.
+   - **Status polling**: One `StatusPoller` per app polls `GetStatus` every 5 s. It fetches configuration while a subscribed page needs it and shares the result with every subscriber. Each console supplies its own UI timer, page factory, clipboard and dialogs.
 
 5. **`PrintPilotProxy.Cli`**
    - **Responsibility**: The full command-line management tool (`printpilotproxy` on Linux/macOS, `PrintPilotProxy.Cli.exe` on Windows); reference in [CLI.md](CLI.md).
@@ -84,4 +83,4 @@ Windows Service / systemd / launchd]
      Shared: JSON configuration, HMAC authenticator, discovery, `NetworkInterfaceDiscovery` (System.Net.NetworkInformation works on all three), `NetworkChangeMonitor` (`NetworkChange`: IP Helper on Windows, netlink on Linux, SystemConfiguration on macOS), and `IpcConnectionHandler`, the one protocol loop both servers run.
 
 ## Cross-Platform Considerations
-The Service and the CLI publish for `win-x64`, `linux-x64`, `linux-arm64`, `osx-x64` and `osx-arm64` from the same source; only the WPF App (`net10.0-windows`) is Windows-only (a later phase may port it). The Linux and macOS packages contain no desktop libraries. UDP discovery binds `0.0.0.0:37421` with `SocketOptionName.ReuseAddress`, which .NET maps to SO_REUSEADDR plus SO_REUSEPORT on Unix, so the listener can share the port with PrintPilotServer as on Windows and receives limited (255.255.255.255) and subnet broadcasts; replies are unicast. Installation and operation: [LINUX.md](LINUX.md).
+The service, CLI and Avalonia console publish for `win-x64`, `linux-x64`, `linux-arm64`, `osx-x64` and `osx-arm64`. The headless Unix archives contain the service and CLI. The desktop archives also include Avalonia. UDP discovery binds `0.0.0.0:37421` with `SocketOptionName.ReuseAddress`, which .NET maps to SO_REUSEADDR plus SO_REUSEPORT on Unix. The listener can share the port with PrintPilotServer, receive limited and subnet broadcasts, and reply by unicast. See [LINUX.md](LINUX.md).

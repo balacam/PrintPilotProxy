@@ -31,6 +31,7 @@ public sealed class IpcSecurityValidator : IIpcSecurityValidator
         IpcMessageTypes.StopProxy,
         IpcMessageTypes.RestartProxy,
         IpcMessageTypes.UpdateConfiguration,
+        IpcMessageTypes.UpdateConfigurationWithUpstreamPassword,
         IpcMessageTypes.ApplyFirewallRule,
         IpcMessageTypes.RemoveFirewallRule,
         IpcMessageTypes.BackupConfiguration,

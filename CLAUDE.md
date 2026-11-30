@@ -1,6 +1,6 @@
 # PrintPilotProxy
 
-Secure forward HTTP CONNECT proxy for PrintPilot clients on restricted networks (hospitals, banks, intranets). .NET 10 (LTS). Service on Windows (Windows Service), Linux (systemd) and macOS (launchd); WPF management app on Windows; `printpilotproxy` CLI everywhere. Read `PROJECT_CONTEXT.md` first, then `docs/` (`ARCHITECTURE.md`, `SECURITY.md`, `COMMUNICATION.md`).
+Secure forward HTTP CONNECT proxy for PrintPilot clients on restricted networks (hospitals, banks, intranets). .NET 10 (LTS). Service and CLI on Windows, Linux and macOS. WPF in the Windows installer, with Avalonia desktop management available on all three operating systems. Read `PROJECT_CONTEXT.md` first, then `docs/` (`ARCHITECTURE.md`, `SECURITY.md`, `COMMUNICATION.md`).
 
 ## Commands
 
@@ -15,7 +15,7 @@ There is no CI in this repo (the workflow was removed on 2026-10-18 because GitH
 
 ## Layout
 
-`src/`: `Core` (platform-neutral domain), `Proxy` (engine wrapping Unobtanium Web Proxy), `Infrastructure` (IPC, I/O, security; Windows and Unix implementations chosen at run time in `AddInfrastructureServices`), `Service` (cross-platform host), `App` (WPF UI, Windows), `Cli` (full management tool), `Installer`. Tests are in `tests/PrintPilotProxy.*.Tests` (Core, Proxy, Infrastructure, Service, Cli, App). App and CLI talk to the Service over a named pipe (Windows) or the Unix socket `/run/printpilotproxy/management.sock`. Config lives in `C:\ProgramData\PrintPilotProxy\config.json` / `/etc/printpilotproxy/config.json`.
+`src/`: `Core` (domain), `Proxy` (engine), `Infrastructure` (platform-specific IPC, I/O and security), `Service` (cross-platform host), `App` (WPF), `Desktop` (Avalonia), `App.Core` (shared management view models and translations), `Cli`, and `Installer`. Tests are in `tests/PrintPilotProxy.*.Tests`. The management apps and CLI share the Windows named-pipe and Linux/macOS Unix-socket protocols. See `docs/LINUX.md` for the Unix socket and configuration paths.
 
 ## Rules that are easy to get wrong
 

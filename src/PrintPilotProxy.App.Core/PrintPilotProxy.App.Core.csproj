@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Plain net10.0 on purpose: no WPF, no Avalonia. Both management apps (the WPF app on Windows and the Avalonia
+         desktop app on Windows, Linux and macOS) share these view models, services and translations. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The namespaces stayed what they were inside the WPF app (PrintPilotProxy.App.ViewModels, ...), and the
+         translations keep their manifest name PrintPilotProxy.App.Resources.Strings, so moving them here changed no
+         lookup and no XAML in the WPF app. -->
+    <RootNamespace>PrintPilotProxy.App</RootNamespace>
+    <Description>UI-framework-neutral view models, services and translations of the PrintPilotProxy management apps.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PrintPilotProxy.Core\PrintPilotProxy.Core.csproj" />
+    <ProjectReference Include="..\PrintPilotProxy.Infrastructure\PrintPilotProxy.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PrintPilotProxy.App.Tests" />
+  </ItemGroup>
+
+</Project>

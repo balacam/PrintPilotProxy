@@ -21,6 +21,8 @@ dotnet build PrintPilotProxy.sln -c Release
 
 
 The solution targets .NET 10 (LTS); the .NET 10 SDK is required.
+On Linux or macOS, pass `-p:EnableWindowsTargeting=true` to a solution restore or build. This lets the SDK build the
+WPF project against the Windows reference assemblies during a cross-platform build.
 
 ## Version
 `Directory.Build.props` holds the only version number (`<Version>`). Assembly and file versions, the MSI
@@ -32,6 +34,7 @@ The official releases are packaged in these formats:
 1. **Windows Installer (.msi)**: Handled by the `PrintPilotProxy.Installer` project (WiX Toolset).
 2. **Portable ZIP Archive**: Contains the published binaries for App, Cli, and Service.
 3. **Linux and macOS archives** (`PrintPilotProxy-<version>-<rid>.tar.gz` for `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`): Service and CLI, self-contained single-file, with the install scripts. Built by `deploy/pack-unix.ps1`; see [LINUX.md](LINUX.md#building-the-archives).
+4. **Linux and macOS desktop archives** (`PrintPilotProxy-<version>-<rid>-desktop.tar.gz`): Service, CLI and the self-contained Avalonia app. Build with `deploy/pack-unix.ps1 -IncludeDesktop`. [Desktop installation](LINUX.md#desktop-management)
 
 To publish the self-contained binaries:
 ```bash
@@ -39,6 +42,8 @@ dotnet publish src/PrintPilotProxy.App -c Release -r win-x64 --self-contained tr
 dotnet publish src/PrintPilotProxy.Service -c Release -r win-x64 --self-contained true -o publish/Service
 dotnet publish src/PrintPilotProxy.Cli -c Release -r win-x64 --self-contained true -o publish/Cli
 ```
+
+Run Avalonia from source with `dotnet run --project src/PrintPilotProxy.Desktop`. Start the service before connecting.
 
 The Service and CLI also publish for the other platforms from the same source (one `net10.0` target), e.g.
 `dotnet publish src/PrintPilotProxy.Service -c Release -r linux-x64 --self-contained true -o <folder>`. Neither output

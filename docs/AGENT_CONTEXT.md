@@ -2,7 +2,7 @@
 
 ## What runs
 
-The service (Windows Service, systemd unit or launchd daemon) owns the engine and OS actions. The WPF App (Windows) and the CLI (all platforms) call it through the local management channel: the named pipe on Windows, the Unix socket `/run/printpilotproxy/management.sock` (macOS: `/Library/Application Support/PrintPilotProxy/run/management.sock`) elsewhere. TCP 3128 accepts CONNECT tunnels and plain HTTP requests; UDP 37421 advertises the Proxy. TLS interception is disabled. HTTPS confidentiality is supplied by the client-to-destination TLS session; forwarding plain HTTP/SMTP does not add encryption.
+The service (Windows Service, systemd unit or launchd daemon) owns the engine. The WPF app (Windows), Avalonia app (Windows, Linux and macOS) and CLI call the local management channel. Windows uses a named pipe. Linux uses `/run/printpilotproxy/management.sock` and macOS uses `/Library/Application Support/PrintPilotProxy/run/management.sock`. TCP 3128 accepts CONNECT tunnels and plain HTTP requests. UDP 37421 advertises the Proxy. The client’s TLS traffic passes through the tunnel encrypted end to end.
 
 Proxy is optional for PrintPilot/Server outbound Internet access. It does not own account login, licences, pairing or mailbox consent. Current OldOS clients contact Server directly (`Proxy = null`) and do not configure this proxy themselves. Server and Proxy share discovery port 37421 but use distinct service messages; do not merge their protocols.
 
@@ -15,7 +15,7 @@ Proxy is optional for PrintPilot/Server outbound Internet access. It does not ow
 - `Ipc:RequireAdministrator` defaults to false: the active console user (Windows) or a member of the `printpilotproxy` group (Linux/macOS, identified by SO_PEERCRED / LOCAL_PEERCRED) can mutate proxy/firewall configuration through the privileged service. Set it true for an administrator-only (root-only) management policy. This is a documented policy choice, not a missing pipe ACL.
 - Off Windows the upstream password is protected by `FileKeyDataProtector` (AES-GCM key file 0600 in the state folder), not a system secret store; it protects config.json copies, not against root. The firewall is not managed there (`UnmanagedFirewallManager`).
 - Management messages (pipe and Unix socket alike, `IpcConnectionHandler`) are capped at 1,048,576 characters, with 32 concurrent connections; this is a character limit, not an exact 1 MiB wire-byte limit. Mutation correlation IDs support idempotency.
-- `Listener.MaxConnections` only emits a warning. It is not a hard resource ceiling. Destination restrictions cover ports and an optional, default-off host allow list (`Security.DestinationHostRestrictionsEnabled`, `Security.AllowedDestinationHosts`) that matches the requested host string and is not DNS-pinned (PX-05 is narrowed, not closed). It has no WPF UI yet.
+- `Listener.MaxConnections` emits an advisory warning. Destination restrictions cover ports and an optional, default-off host allow list (`Security.DestinationHostRestrictionsEnabled`, `Security.AllowedDestinationHosts`) that matches the requested host string. Edit the host list from Avalonia’s Security page or with the CLI. See the DNS limitation in [SECURITY.md](SECURITY.md).
 - `ProxyStatus.TotalBytesTransferred` excludes CONNECT tunnel traffic (the engine library reports only one direction); do not present it as total traffic.
 - Per-connection `[DIAG]` lines are Debug; at Information each request is one line (`Proxy request`, `Proxy request denied`, `Proxy request failed`).
 

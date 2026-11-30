@@ -8,7 +8,11 @@ This project relies on the following third-party dependencies:
 
 - **CommunityToolkit.Mvvm** (8.4.0)
   - License: MIT
-  - Purpose: MVVM framework for the WPF app
+  - Purpose: Shared management view models
+
+- **Avalonia.Desktop**, **Avalonia.Themes.Fluent** (11.3.23) and **Avalonia.Controls.DataGrid** (11.3.13)
+  - License: MIT
+  - Purpose: Cross-platform desktop UI
 
 - **Microsoft.Extensions.Hosting** (10.0.14)
   - License: MIT

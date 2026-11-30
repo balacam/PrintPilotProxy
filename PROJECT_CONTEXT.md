@@ -20,8 +20,8 @@ The project is built on .NET 10 (LTS) and consists of cleanly separated layers:
 - **Proxy**: The proxy engine implementation (`PrintPilotProxy.Proxy`) wrapping Unobtanium Web Proxy.
 - **Core**: Platform-agnostic domain models, interfaces, and business logic (`PrintPilotProxy.Core`).
 - **Infrastructure**: Platform-specific implementations for I/O, IPC, and security (`PrintPilotProxy.Infrastructure`).
-- **App**: A WPF-based graphical management interface (`PrintPilotProxy.App`), Windows only.
-- **Cli**: The full command-line management tool (`PrintPilotProxy.Cli`; `printpilotproxy` on Linux/macOS), everything the App can do through the management channel. Reference: `docs/CLI.md`.
+- **Management apps**: `PrintPilotProxy.App` is the Windows installer’s WPF console. `PrintPilotProxy.Desktop` is the Avalonia console for Windows, Linux and macOS. Both use the same view models, IPC client and 13 UI translations from `PrintPilotProxy.App.Core`.
+- **Cli**: The command-line management tool (`PrintPilotProxy.Cli`; `printpilotproxy` on Linux/macOS), with English help for unattended and headless operation. Reference: `docs/CLI.md`.
 
 ## Runtime & Communication Model
 1. **Client to Proxy (Tunneling)**: Clients connect to the proxy via TCP (default port 3128) and issue HTTP CONNECT requests.
@@ -43,7 +43,7 @@ The proxy operates on a "deny-by-default" principle:
 - The version lives only in `Directory.Build.props`; the installer derives its version and file name from it. The solution build skips the installer; only `deploy/pack.ps1` writes release artifacts into `publish\`.
 - On Windows the service manages two inbound firewall rules for its executable: TCP on the listener port and UDP 37421 (discovery), every profile. On Linux/macOS it does not manage the firewall (`UnmanagedFirewallManager`); `docs/LINUX.md` has the ufw/firewalld/nftables commands.
 - `Logging.MinimumLevel` applies without a restart; per-connection diagnostics are Debug.
-- Core, Proxy, Infrastructure, Service, Cli and their tests target `net10.0`; only the App and App tests target `net10.0-windows`. Linux/macOS deployment: `deploy/linux`, `deploy/macos`, `deploy/pack-unix.ps1`, `docs/LINUX.md`. Linux runtime behaviour was verified in a container (not on a systemd host); macOS is compiled and unit-tested only.
+- Core, Proxy, Infrastructure, Service, CLI and the Avalonia console target `net10.0`. WPF and its tests target `net10.0-windows`. See `docs/LINUX.md` for headless and graphical deployment and platform verification.
 - **Build & Test Ambiguity (MSB1011)**: The repository contains both `PrintPilotProxy.sln` and `PrintPilotProxy.slnx`. Developers and AI assistants must explicitly target `PrintPilotProxy.sln` (e.g., `dotnet build PrintPilotProxy.sln` and `dotnet test PrintPilotProxy.sln`) to avoid MSBuild error `MSB1011`.
 
 

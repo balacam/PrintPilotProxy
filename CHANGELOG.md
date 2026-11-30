@@ -1,6 +1,13 @@
 # Changelog
 
-## [1.1.0] - Unreleased
+## [1.2.0] - Unreleased
+
+- Added the Avalonia management console for Windows, Linux and macOS. It shares the management view models and 13 interface languages with WPF.
+- Added optional Linux and macOS desktop archives for x64 and arm64. macOS desktop archives include a `.app` bundle.
+- The Avalonia Security page edits allowed destination hosts. Network Settings preserves the listener mode and asks for confirmation before changing ports.
+- The Unix service saves configuration and an updated upstream password in one operation. The desktop console shows the service’s connection, configuration and retry status.
+
+## [1.1.0] - Development baseline
 ### Added (Linux and macOS, command-line management)
 - The service and the command-line tool build and run on Linux (x64, arm64) and macOS (x64, arm64) as well as Windows. One cross-platform `net10.0` Service project chooses at run time: `UseWindowsService()` on Windows, `UseSystemd()` on Linux (`Type=notify` readiness, journal-friendly console output next to the file log), the console lifetime under launchd. `AddInfrastructureServices` registers the platform set (paths, secret protection, service manager, firewall, management channel) for the OS it runs on; the Windows set is unchanged. The WPF app stays Windows-only.
 - Linux/macOS platform layer: `UnixPathProvider` (`/etc/printpilotproxy`, `/var/lib/printpilotproxy`, `/var/log/printpilotproxy`; `/Library/Application Support/PrintPilotProxy` and `/Library/Logs/PrintPilotProxy`; `PRINTPILOTPROXY_ROOT` override), 0600/0700/0750 modes as the counterpart of the Windows ACLs, `FileKeyDataProtector` (AES-256-GCM, key file 0600 in the state folder, values prefixed `ppx-aesgcm-v1:`) instead of DPAPI, `SystemdServiceManager`/`LaunchdServiceManager`, and `UnmanagedFirewallManager` (the service does not touch iptables/nftables/firewalld/ufw/pf; status, diagnostics and the firewall commands say "not managed" and point to `docs/LINUX.md`).

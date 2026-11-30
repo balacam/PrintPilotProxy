@@ -56,6 +56,7 @@ public sealed class ProxyWorker : BackgroundService
         IpcMessageTypes.StopProxy,
         IpcMessageTypes.RestartProxy,
         IpcMessageTypes.UpdateConfiguration,
+        IpcMessageTypes.UpdateConfigurationWithUpstreamPassword,
         IpcMessageTypes.ApplyFirewallRule,
         IpcMessageTypes.RemoveFirewallRule,
         IpcMessageTypes.BackupConfiguration,
@@ -340,6 +341,7 @@ public sealed class ProxyWorker : BackgroundService
             IpcMessageTypes.RestartProxy => await HandleRestartProxyAsync(request),
             IpcMessageTypes.GetConfiguration => await HandleGetConfigurationAsync(request),
             IpcMessageTypes.UpdateConfiguration => await HandleUpdateConfigurationAsync(request),
+            IpcMessageTypes.UpdateConfigurationWithUpstreamPassword => await HandleConfigurationAndPasswordAsync(request),
             IpcMessageTypes.GetRecentRequests => HandleGetRecentRequests(request),
             IpcMessageTypes.GetNetworkInterfaces => await HandleGetNetworkInterfacesAsync(request),
             IpcMessageTypes.GetFirewallStatus => await HandleGetFirewallStatusAsync(request),
@@ -465,21 +467,40 @@ public sealed class ProxyWorker : BackgroundService
         return copy;
     }
 
-    private async Task<IpcMessage> HandleUpdateConfigurationAsync(IpcMessage request)
+    private async Task<IpcMessage> HandleConfigurationAndPasswordAsync(IpcMessage request)
     {
-        if (string.IsNullOrWhiteSpace(request.Payload))
+        using var enclosing = JsonDocument.Parse(request.Payload ?? "{}");
+        var root = enclosing.RootElement;
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("configuration", out var configuration)
+            || configuration.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("upstreamPassword", out var passwordValue)
+            || passwordValue.ValueKind != JsonValueKind.String
+            || passwordValue.GetString() is not { Length: > 0 } password)
+        {
+            return Error(request, "A configuration and a replacement upstream password are required.");
+        }
+
+        return await HandleUpdateConfigurationAsync(request, configuration.GetRawText(), password);
+    }
+
+    private async Task<IpcMessage> HandleUpdateConfigurationAsync(IpcMessage request,
+        string? configurationPayload = null, string? upstreamPassword = null)
+    {
+        var payload = configurationPayload ?? request.Payload;
+        if (string.IsNullOrWhiteSpace(payload))
         {
             return Error(request, "A configuration payload is required.");
         }
 
         // PX-03, for the management channel: a payload without an explicit client access mode would deserialize to the
         // model default AllowAll. It is refused rather than guessed (the management app always sends the mode).
-        if (!HasClientAccessMode(request.Payload))
+        if (!HasClientAccessMode(payload))
         {
             return Error(request, "The configuration payload has no clientAccess.mode. It was not applied, so that a partial configuration cannot open the proxy to every client.");
         }
 
-        var updatedConfiguration = JsonSerializer.Deserialize<ProxyConfiguration>(request.Payload, _jsonOptions);
+        var updatedConfiguration = JsonSerializer.Deserialize<ProxyConfiguration>(payload, _jsonOptions);
         if (updatedConfiguration is null)
         {
             return Error(request, "The configuration payload is invalid.");
@@ -508,6 +529,24 @@ public sealed class ProxyWorker : BackgroundService
         if (validationErrors.Count > 0)
         {
             return Error(request, string.Join(" ", validationErrors));
+        }
+
+        if (upstreamPassword is not null)
+        {
+            if (updatedConfiguration.UpstreamProxy is not { Mode: UpstreamProxyMode.Manual } upstream)
+                return Error(request, "A replacement password requires a manual upstream proxy.");
+            if (_dataProtector is null)
+                return Error(request, "The service has no data protector. No changes were applied.");
+
+            try
+            {
+                upstream.ProtectedPassword = _dataProtector.Protect(upstreamPassword);
+            }
+            catch
+            {
+                // Preserve the old configuration if the new password cannot be protected.
+                return Error(request, "The service could not protect the upstream password. No changes were applied.");
+            }
         }
 
         // The backup copies the file byte for byte, so an unreadable config.json is preserved here before it is replaced.

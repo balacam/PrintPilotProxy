@@ -98,6 +98,17 @@ stop_daemon
 install -d -m 0755 "${PREFIX}"
 rm -rf "${PREFIX:?}/service" "${PREFIX:?}/cli"
 cp -R "${source_dir}/service" "${source_dir}/cli" "${PREFIX}/"
+desktop_app="${PREFIX}/desktop/PrintPilotProxy.app"
+installed_desktop=0
+if [ -x "${source_dir}/desktop/PrintPilotProxy.app/Contents/MacOS/PrintPilotProxy.Desktop" ]; then
+    install -d -m 0755 "${PREFIX}/desktop"
+    staging="$(mktemp -d "${PREFIX}/desktop/.install.XXXXXX")"
+    trap 'rm -rf "${staging}"' EXIT
+    cp -R "${source_dir}/desktop/PrintPilotProxy.app" "${staging}/"
+    rm -rf "${desktop_app:?}"
+    mv "${staging}/PrintPilotProxy.app" "${desktop_app}"
+    installed_desktop=1
+fi
 install -d -m 0755 "${PREFIX}/docs"
 for doc in docs/LINUX.md docs/CLI.md README.md LICENSE THIRD-PARTY-NOTICES.md; do
     [ -e "${source_dir}/${doc}" ] && cp "${source_dir}/${doc}" "${PREFIX}/docs/"
@@ -109,6 +120,10 @@ chmod 0755 "${PREFIX}/service/PrintPilotProxy.Service" "${PREFIX}/cli/printpilot
 if command -v codesign > /dev/null 2>&1; then
     codesign --force --sign - "${PREFIX}/service/PrintPilotProxy.Service" "${PREFIX}/cli/printpilotproxy" \
         || echo "install.sh: ad-hoc signing failed; on Apple Silicon the binaries may be refused." >&2
+    if [ "${installed_desktop}" -eq 1 ] && ! codesign --verify --deep "${desktop_app}" 2>/dev/null; then
+        codesign --force --deep --sign - "${desktop_app}" \
+            || echo "install.sh: ad-hoc signing failed for the desktop app." >&2
+    fi
 fi
 chown -R root:wheel "${PREFIX}"
 install -d -m 0755 /usr/local/bin
@@ -131,3 +146,6 @@ PrintPilotProxy is installed in ${PREFIX} and running as ${SERVICE_USER}.
   Status:               printpilotproxy status
   The macOS application firewall (pf / Application Firewall) is not configured by this script.
 EOF
+if [ -d "${desktop_app}" ]; then
+    echo "  Open the desktop app: open \"${desktop_app}\""
+fi

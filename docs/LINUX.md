@@ -1,9 +1,7 @@
 # Linux and macOS
 
-The service and the command-line tool run on Linux (x64, arm64) and macOS (x64, arm64) as well as on Windows. The
-graphical management app is Windows-only for now; on Linux and macOS everything is managed with the
-`printpilotproxy` command ([CLI.md](CLI.md)). PrintPilot clients cannot tell the platforms apart: discovery (UDP 37421),
-the listener (TCP 3128 by default), CONNECT handling, the 403/407/400 answers and PrintPilot-HMAC are the same.
+Linux and macOS packages target x64 and arm64. The service and `printpilotproxy` command run on headless hosts. The
+optional desktop archive adds the Avalonia graphical console. The CLI has English help and JSON output. [CLI reference](CLI.md)
 
 Verification status (1.1.0 development): the linux-x64 build was run in a Docker container (`mcr.microsoft.com/dotnet/sdk:10.0`,
 Ubuntu 24.04, x86-64): the unit tests including the Unix-only ones, `install.sh`/`uninstall.sh` from the release archive,
@@ -19,6 +17,7 @@ and unit-tested on Windows only; it has **not** been run on a Mac.
 |---|---|---|
 | Program | `/opt/printpilotproxy/service`, `/opt/printpilotproxy/cli` | same |
 | Command | `/usr/local/bin/printpilotproxy` (symlink) | same |
+| Optional desktop app | `/opt/printpilotproxy/desktop/PrintPilotProxy.Desktop` | `/opt/printpilotproxy/desktop/PrintPilotProxy.app` |
 | Configuration | `/etc/printpilotproxy/config.json` | `/Library/Application Support/PrintPilotProxy/config.json` |
 | State (instance id, backups, secret key, engine files) | `/var/lib/printpilotproxy` (`backups/`, `secret.key`) | `/Library/Application Support/PrintPilotProxy/data`, `.../backups` |
 | Logs | `/var/log/printpilotproxy/service*.log` and the journal | `/Library/Logs/PrintPilotProxy` |
@@ -28,7 +27,7 @@ and unit-tested on Windows only; it has **not** been run on a Mac.
 
 `PRINTPILOTPROXY_ROOT=<folder>` moves configuration, state, logs and the socket (`<folder>/run/management.sock`) under one
 folder, for a test run without root; `PRINTPILOTPROXY_SOCKET=<path>` overrides only the socket. Set the same variables
-for the service and the command when you use them.
+for the service, CLI and desktop app when you use them.
 
 On macOS the socket is kept in the product folder rather than `/var/run`: `/var/run` is emptied at every boot and launchd
 cannot create a folder there for a daemon that does not run as root.
@@ -58,8 +57,8 @@ and no desktop libraries are needed.
 ### 1. Install
 
 ```sh
-tar -xzf PrintPilotProxy-1.1.0-linux-x64.tar.gz
-cd printpilotproxy-1.1.0-linux-x64
+tar -xzf PrintPilotProxy-1.2.0-linux-x64.tar.gz
+cd printpilotproxy-1.2.0-linux-x64
 sudo ./install.sh
 ```
 
@@ -174,9 +173,8 @@ printpilotproxy status
 ## macOS
 
 ```sh
-tar -xzf PrintPilotProxy-1.1.0-osx-arm64.tar.gz
-xattr -dr com.apple.quarantine printpilotproxy-1.1.0-osx-arm64   # the binaries are not signed or notarized
-sudo ./printpilotproxy-1.1.0-osx-arm64/install.sh
+tar -xzf PrintPilotProxy-1.2.0-osx-arm64.tar.gz
+sudo ./printpilotproxy-1.2.0-osx-arm64/install.sh
 printpilotproxy status
 ```
 
@@ -185,8 +183,24 @@ folders listed above and `/Library/LaunchDaemons/com.printpilotproxy.service.pli
 `KeepAlive` on crash). `sudo /opt/printpilotproxy/install.sh --uninstall [--purge]` removes it. The macOS application
 firewall and pf are not configured; allow incoming connections for `PrintPilotProxy.Service` if the firewall is on.
 
-Out of scope: code signing, notarization and a `.pkg` installer. The macOS build has not been run on a Mac (see the
-verification status at the top).
+The install script can ad-hoc sign local builds. Developer ID signing, Gatekeeper verification and notarization for
+distribution require a Mac.
+
+## Desktop management
+
+Extract the archive ending in `-desktop.tar.gz` for your platform and run its `sudo ./install.sh`. Add your operator
+account to the `printpilotproxy` group as described above, then sign out and back in. Launch the console from that
+account's graphical session.
+
+- Linux. Run `/opt/printpilotproxy/desktop/PrintPilotProxy.Desktop`. Avalonia uses X11 or XWayland and installed system
+  fonts. On a minimal Debian or Ubuntu desktop, install `libx11-6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1`
+  and a font package. [Avalonia Linux guide](https://docs.avaloniaui.net/docs/platform-specific-guides/linux)
+- macOS. Run `open "/opt/printpilotproxy/desktop/PrintPilotProxy.app"`. Choose the archive for Intel (`osx-x64`) or
+  Apple Silicon (`osx-arm64`).
+
+The console shows service health, network settings, the client list, logs, diagnostics and the destination host list.
+The Firewall page shows manual configuration on Linux and macOS. Settings changes use the same management channel
+and account permissions as the CLI.
 
 ## Building the archives
 
@@ -195,3 +209,6 @@ single-file for `linux-x64`, `linux-arm64`, `osx-x64` and `osx-arm64` and writes
 `publish\PrintPilotProxy-<version>-<rid>.tar.gz` plus `publish\SHA256SUMS-unix.txt`. It writes the tar file itself so
 that the executables carry mode 0755 even when built on Windows, and it does not touch the other files in `publish\`.
 A `.deb`/`.rpm` package is not provided.
+
+Run `./deploy/pack-unix.ps1 -IncludeDesktop` to create the separate `PrintPilotProxy-<version>-<rid>-desktop.tar.gz`
+archives and `SHA256SUMS-unix-desktop.txt`. Use `-OutputDir <folder>` for a verification build.

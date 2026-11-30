@@ -28,6 +28,9 @@ public partial class App : Application
 
     public App()
     {
+        DiagnosticLogger.ExceptionDetails = ex => ex is System.Windows.Markup.XamlParseException xaml
+            ? $"XAML line {xaml.LineNumber}, position {xaml.LinePosition}"
+            : null;
         Services = ConfigureServices();
         this.InitializeComponent();
     }
@@ -224,7 +227,7 @@ public partial class App : Application
 
     // ─── DI ──────────────────────────────────────────────────────────────────
 
-    private static IServiceProvider ConfigureServices()
+    internal static ServiceProvider ConfigureServices()
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -234,6 +237,10 @@ public partial class App : Application
         // One status poll for the whole app (see StatusPoller). Created with the main view model on the UI thread,
         // which is where its dispatcher timer ticks.
         services.AddTransient<IPollingTimer, DispatcherPollingTimer>();
+        services.AddSingleton<IPageViewFactory, WpfPageViewFactory>();
+        services.AddSingleton<IDialogService, WpfDialogs>();
+        services.AddSingleton<IClipboardService, WpfClipboardService>();
+        services.AddSingleton<IShellService, ShellService>();
         services.AddSingleton<StatusPoller>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();

@@ -1,0 +1,46 @@
+<Styles xmlns="https://github.com/avaloniaui">
+    <Style Selector="Window.console">
+        <Setter Property="Background" Value="#EEF3F8" />
+        <Setter Property="Foreground" Value="#172C44" />
+        <Setter Property="RequestedThemeVariant" Value="Light" />
+    </Style>
+    <Style Selector="TextBlock.title">
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.section">
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.detail">
+        <Setter Property="Foreground" Value="#48617B" />
+    </Style>
+    <Style Selector="TextBlock.status">
+        <Setter Property="Foreground" Value="#24594B" />
+    </Style>
+    <Style Selector="Border.panel">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="#D9E4EE" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="16" />
+        <Setter Property="CornerRadius" Value="7" />
+    </Style>
+    <Style Selector="Border.health">
+        <Setter Property="Background" Value="#FFF4DB" />
+        <Setter Property="BorderBrush" Value="#E6CA8E" />
+    </Style>
+    <Style Selector="Button.nav">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="#E7F2FC" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="Padding" Value="13,9" />
+    </Style>
+    <Style Selector="Button.nav:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#254562" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.primary">
+        <Setter Property="Theme" Value="{DynamicResource AccentButton}" />
+    </Style>
+</Styles>
