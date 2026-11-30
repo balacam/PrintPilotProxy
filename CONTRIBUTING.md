@@ -9,7 +9,7 @@ We welcome contributions! Please follow these guidelines:
 4. Run tests: `dotnet test PrintPilotProxy.sln`
 
 ## Coding Conventions
-- We use C# and target .NET 10 (`net10.0`, `net10.0-windows` for the service, the WPF app and its tests).
+- We use C# and target `net10.0`. The WPF app and its tests target `net10.0-windows`.
 - Follow standard C# naming conventions.
 - Use nullable reference types.
 - Follow MVVM pattern for the WPF application.

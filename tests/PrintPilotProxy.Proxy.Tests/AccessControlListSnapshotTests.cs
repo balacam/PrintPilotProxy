@@ -38,11 +38,11 @@ public class AccessControlListSnapshotTests
     }
 
     [Fact]
-    public void NeverRefreshed_BehavesAsBefore()
+    public void NeverRefreshed_DeniesClients()
     {
         var acl = new AccessControlList();
 
-        acl.IsAllowed(IPAddress.Parse("203.0.113.1")).Should().BeTrue("the initial state was AllowAll");
+        acl.IsAllowed(IPAddress.Parse("203.0.113.1")).Should().BeFalse("the service has yet to load an allow list");
         acl.IsDestinationPortAllowed(443).Should().BeTrue();
         acl.IsDestinationPortAllowed(587).Should().BeFalse("the initial port list was 80 and 443");
         acl.IsDestinationHostAllowed("anything.example").Should().BeTrue();

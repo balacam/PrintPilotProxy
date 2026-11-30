@@ -11,7 +11,7 @@ dotnet build PrintPilotProxy.sln --configuration Release --no-restore
 dotnet test PrintPilotProxy.sln --configuration Release --no-build
 ```
 
-There is no CI in this repo (the workflow was removed on 2026-10-18 because GitHub Actions did not start on this account); run the commands above locally before pushing (`scripts/verify.ps1` runs all three; `scripts/hooks/pre-push` is an opt-in sample hook, see `docs/DEVELOPMENT.md`). Tests must not write to `C:\ProgramData\PrintPilotProxy`: give the engine a temporary `IPlatformPathProvider`. Packaging and release: `docs/BUILD.md`, `RELEASE.md`, `src/PrintPilotProxy.Installer`. The solution build skips the installer project and never writes into `publish\` (released artifacts live there); only `deploy/pack.ps1` produces them, and it deletes and regenerates everything in `publish\`, so do not run it casually. `deploy/pack-unix.ps1` builds the Linux/macOS tar.gz archives and only adds its own files to `publish\`. On Linux run the test projects one by one (the App tests need Windows).
+Run the solution checks locally before pushing. `scripts/verify.ps1` runs all three on Windows. Add `-p:EnableWindowsTargeting=true` on Linux or macOS to cross-build WPF and run the portable suites. Tests pass a temporary `IPlatformPathProvider` to keep live service data out of the test run. See `docs/BUILD.md` for packaging. `deploy/pack.ps1` regenerates the files in `publish\`. Use `-OutputDir` with `deploy/pack-unix.ps1` for Unix verification builds.
 
 ## Layout
 

@@ -27,9 +27,9 @@ public sealed class AccessControlList : IAccessControlList
         bool DestinationHostRestrictionsEnabled,
         DestinationHostRule[] AllowedDestinationHosts);
 
-    // The state of a list that was never refreshed: what the previous lock-based implementation started with.
+    // Deny clients before the service has loaded a configuration.
     private static readonly Snapshot Initial = new(
-        ClientAccessMode.AllowAll,
+        ClientAccessMode.AllowList,
         Array.Empty<IpAddressRule>(),
         DestinationPortRestrictionsEnabled: true,
         new[] { 80, 443 }.ToFrozenSet(),

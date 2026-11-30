@@ -6,6 +6,7 @@
 - Added optional Linux and macOS desktop archives for x64 and arm64. macOS desktop archives include a `.app` bundle.
 - The Avalonia Security page edits allowed destination hosts. Network Settings preserves the listener mode and asks for confirmation before changing ports.
 - The Unix service saves configuration and an updated upstream password in one operation. The desktop console shows the service’s connection, configuration and retry status.
+- Includes the deny-by-default model and engine ACL and the translated connection warning threshold from the main branch.
 
 ## [1.1.0] - Development baseline
 ### Added (Linux and macOS, command-line management)
@@ -23,7 +24,7 @@
 - On Linux/macOS the firewall apply/remove commands are refused with an explanation instead of reporting success.
 - The diagnostics "Service" and "IPC" checks name the systemd/launchd service and the Unix socket off Windows; on Windows they are unchanged.
 ### Security
-- A configuration file without a `clientAccess` section, or without `clientAccess.mode`, is loaded as `AllowList` (deny by default, keeping the clients it lists) with a warning, instead of the model default `AllowAll` (PX-03). The file is not rewritten. Files that state `AllowAll` (name or number) keep it; restored backups and imports follow the same rule, and an `UpdateConfiguration` over the management channel without `clientAccess.mode` is refused.
+- A configuration file without a `clientAccess` section or mode loads as `AllowList` with a warning (PX-03). Existing client entries and explicit access modes are preserved. Restored backups and imported files follow the same rule. Management updates require an explicit access mode.
 - Optional destination host allow list (PX-05): `security.destinationHostRestrictionsEnabled` (default `false`) and `security.allowedDestinationHosts` (exact name, `*.domain`, IP, CIDR). When enabled, a CONNECT or plain HTTP request to any other host gets 403. Matching is on the requested host and is not DNS-pinned (see `docs/SECURITY.md`). Validated, audited (SEC008, Info hint while off), applied without a proxy restart; no UI yet, and the Management App keeps the fields when it saves.
 - The managed Windows Firewall rule is narrowed from "any protocol, any port" for the service executable to inbound TCP on the listener port (`PrintPilotProxy`) plus inbound UDP 37421 (`PrintPilotProxy Discovery (UDP-In)`). Program scope, remote-address scope and the all-profiles setting are unchanged. The rule follows a listener port change, and an upgrade replaces the old broad rule by name the first time the service applies its firewall configuration. `deploy/Install-PrintPilotProxy.ps1` no longer adds an inbound rule for `PrintPilotProxy.App.exe` and creates the same two rules as the service.
 ### Changed

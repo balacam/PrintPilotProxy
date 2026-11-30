@@ -493,8 +493,7 @@ public sealed class ProxyWorker : BackgroundService
             return Error(request, "A configuration payload is required.");
         }
 
-        // PX-03, for the management channel: a payload without an explicit client access mode would deserialize to the
-        // model default AllowAll. It is refused rather than guessed (the management app always sends the mode).
+        // Managed updates carry a complete configuration with an explicit access mode.
         if (!HasClientAccessMode(payload))
         {
             return Error(request, "The configuration payload has no clientAccess.mode. It was not applied, so that a partial configuration cannot open the proxy to every client.");

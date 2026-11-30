@@ -72,8 +72,7 @@ public partial class ServiceViewModel : ObservableObject, IDisposable
         _poller = poller;
         _onLanguageChanged = (_, _) => { Health.Refresh(); _ = RefreshAsync(); };
         LocalizationService.Instance.PropertyChanged += _onLanguageChanged;
-        // The engine status and configuration come from the shared poll (which also polls once now); the Windows
-        // service state is read from the Service Control Manager here, because the pipe cannot report it.
+        // The shared poll reads the engine. The platform service manager reports the installed host separately.
         _subscription = _poller.Subscribe(ApplySnapshotAsync, includeConfiguration: true);
     }
 
@@ -96,7 +95,8 @@ public partial class ServiceViewModel : ObservableObject, IDisposable
             CanStop = service.Status is ServiceStatus.Running or ServiceStatus.Starting;
             CanRestart = service.Status == ServiceStatus.Running;
 
-            if (service.Status != ServiceStatus.Running)
+            var status = snapshot.Status;
+            if (status is null && service.Status != ServiceStatus.Running)
             {
                 ProxyStateTextRaw = "STOPPED";
                 ProxyStateText = service.Status == ServiceStatus.NotInstalled ? LocalizationService.Instance["Svc.NotInstalled"] : LocalizationService.Instance["Common.Na"];
@@ -113,7 +113,6 @@ public partial class ServiceViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            var status = snapshot.Status;
             if (status is null)
             {
                 ProxyStateTextRaw = "STOPPED";

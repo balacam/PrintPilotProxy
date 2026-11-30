@@ -96,9 +96,8 @@ namespace PrintPilotProxy.Infrastructure.Configuration
         }
 
         /// <summary>
-        /// PX-03: the model's default client access mode is AllowAll, so a file that lost its <c>clientAccess</c>
-        /// section, or its <c>mode</c>, would otherwise open the proxy to every client. Such a file is loaded as
-        /// AllowList instead, keeping whatever allowed clients it does list. A file that states AllowAll keeps it.
+        /// PX-03: if the file omits <c>clientAccess</c> or its <c>mode</c>, load it as AllowList and report the
+        /// missing setting. Keep any client entries the file lists and respect an explicit mode.
         /// The check looks at the same property names the deserializer reads (camelCase, case-sensitive), so it agrees
         /// with what was actually read.
         /// </summary>
@@ -135,8 +134,8 @@ namespace PrintPilotProxy.Infrastructure.Configuration
 
             _lastFailClosedWarning = key;
             _logger.LogWarning(
-                "The configuration file {Path} {Reason}. Client access is treated as AllowList (deny by default) with the {Count} allowed client entries it lists," +
-                "instead of the AllowAll default. Set clientAccess.mode explicitly (AllowList or AllowAll) to make this choice yourself.",
+                "The configuration file {Path} {Reason}. Client access is treated as AllowList with the {Count} allowed client entries it lists. " +
+                "Set clientAccess.mode explicitly to record your choice.",
                 sourcePath, reason, config.ClientAccess.AllowedClients.Count);
         }
 

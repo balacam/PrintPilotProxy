@@ -156,11 +156,11 @@ public enum ClientAccessMode
 public sealed class ClientAccessSettings
 {
     /// <summary>
-    /// Access mode. The model default stays <see cref="ClientAccessMode.AllowAll"/> for compatibility with code that
-    /// builds configurations in memory; a config.json without a client access mode is loaded as
-    /// <see cref="ClientAccessMode.AllowList"/> by the configuration manager (PX-03), and a new file is created closed.
+    /// Access mode. Defaults to <see cref="ClientAccessMode.AllowList"/> (deny by default), so a config file that lost its
+    /// clientAccess section or mode does not open the proxy to everyone. Files always write the mode, so an explicit
+    /// AllowAll is kept.
     /// </summary>
-    public ClientAccessMode Mode { get; set; } = ClientAccessMode.AllowAll;
+    public ClientAccessMode Mode { get; set; } = ClientAccessMode.AllowList;
 
     /// <summary>
     /// List of explicitly allowed clients.
