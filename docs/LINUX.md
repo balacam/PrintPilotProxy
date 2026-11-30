@@ -3,13 +3,19 @@
 Linux and macOS packages target x64 and arm64. The service and `printpilotproxy` command run on headless hosts. The
 optional desktop archive adds the Avalonia graphical console. The CLI has English help and JSON output. [CLI reference](CLI.md)
 
-Verification status (1.1.0 development): the linux-x64 build was run in a Docker container (`mcr.microsoft.com/dotnet/sdk:10.0`,
-Ubuntu 24.04, x86-64): the unit tests including the Unix-only ones, `install.sh`/`uninstall.sh` from the release archive,
-the service as the unprivileged `printpilotproxy` user, the CLI over the socket as root, as a group member and as an
-outsider (refused), a CONNECT tunnel, 403 and 407 answers, UDP discovery by unicast and by broadcast, configuration
-changes, and `systemd-analyze verify` of the unit. Not verified: systemd as PID 1 (readiness notification, journal,
-`Restart=`), a real DHCP or adapter change, linux-arm64 at run time, a long-running server. The macOS build is compiled
-and unit-tested on Windows only; it has **not** been run on a Mac.
+## Verification
+
+- **Linux x64**. The portable test suites and the packaged service, CLI and desktop app ran in an Ubuntu 24.04
+  container. The desktop ran as a management group member and connected to the service account over the Unix socket.
+  Tested engine start/stop, host list changes, listener port confirmation and a live switch to Turkish. A headless
+  upgrade retained the configuration and desktop app. Normal uninstall kept the configuration.
+- **Linux arm64**. The service, CLI and Avalonia dashboard ran in an Ubuntu 24.04 ARM64 container under emulation.
+  The CLI read status and controlled the engine through the Unix socket.
+- **macOS Intel and Apple Silicon**. The archives were built and checked for the expected CPU architecture, executable
+  file modes and app bundle metadata. Launchd, Gatekeeper and native UI verification require a Mac.
+
+Earlier Linux checks covered CONNECT traffic, UDP discovery and validation of the systemd unit. Systemd as PID 1 and
+physical network adapter changes remain to be verified.
 
 ## What is where
 

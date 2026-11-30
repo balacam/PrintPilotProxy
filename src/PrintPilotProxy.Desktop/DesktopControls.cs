@@ -15,7 +15,11 @@ internal static class DesktopControls
 {
     internal static string Translate(string key) => LocalizationService.Instance[key];
 
-    private static Binding Localized(string key) => new($"[{key}]") { Source = LocalizationService.Instance };
+    private static Binding Localized(string key) => new(nameof(LocalizationService.TranslationRevision))
+    {
+        Source = LocalizationService.Instance,
+        Converter = new FuncValueConverter<int, string>(_ => Translate(key))
+    };
 
     internal static TextBlock Label(string key, string? style = null)
     {

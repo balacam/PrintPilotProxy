@@ -7,6 +7,7 @@
 - The Avalonia Security page edits allowed destination hosts. Network Settings preserves the listener mode and asks for confirmation before changing ports.
 - The Unix service saves configuration and an updated upstream password in one operation. The desktop console shows the service’s connection, configuration and retry status.
 - Includes the deny-by-default model and engine ACL and the translated connection warning threshold from the main branch.
+- The desktop refreshes the open window when the interface language changes. Optional Unix socket credential queries keep the management connection open if the platform cannot return additional peer metadata.
 
 ## [1.1.0] - Development baseline
 ### Added (Linux and macOS, command-line management)

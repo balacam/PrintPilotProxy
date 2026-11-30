@@ -60,6 +60,9 @@ public sealed class LocalizationService : INotifyPropertyChanged
     /// <summary>The currently selected culture.</summary>
     public CultureInfo CurrentCulture => _culture;
 
+    /// <summary>Changes whenever translated strings need to be read again.</summary>
+    public int TranslationRevision { get; private set; }
+
     /// <summary>Live look-up of a localized string.</summary>
     public string this[string key] => GetString(key);
 
@@ -104,7 +107,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
     public void UseKeyVariants(params string[] suffixes)
     {
         _keyVariants = suffixes?.Where(s => !string.IsNullOrEmpty(s)).ToArray() ?? Array.Empty<string>();
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        NotifyTranslationChanged();
     }
 
     /// <summary>The variant suffixes for an operating system: none on Windows, ".Linux"/".MacOS" then ".Unix" elsewhere.</summary>
@@ -147,6 +150,12 @@ public sealed class LocalizationService : INotifyPropertyChanged
         _culture = target;
         CultureInfo.CurrentCulture = _culture;
         CultureInfo.CurrentUICulture = _culture;
+        NotifyTranslationChanged();
+    }
+
+    private void NotifyTranslationChanged()
+    {
+        TranslationRevision++;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
 

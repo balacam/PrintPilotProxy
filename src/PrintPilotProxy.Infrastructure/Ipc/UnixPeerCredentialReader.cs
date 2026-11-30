@@ -17,6 +17,7 @@ public static class UnixPeerCredentialReader
     private const int LinuxSolSocket = 1;
     private const int LinuxSoPeerCred = 17;
     private const int LinuxSoPeerGroups = 59;
+    private const int LinuxRangeError = 34;
 
     // macOS (sys/un.h): SOL_LOCAL and LOCAL_PEERCRED; struct xucred has room for 16 groups.
     private const int MacSolLocal = 0;
@@ -67,9 +68,9 @@ public static class UnixPeerCredentialReader
         foreach (var capacity in new[] { 64, 1024, 65536 })
         {
             var buffer = new byte[capacity * 4];
-            try
+            var error = ReadOptionalSocketOption(socket, LinuxSolSocket, LinuxSoPeerGroups, buffer, out var length);
+            if (error == 0)
             {
-                var length = socket.GetRawSocketOption(LinuxSolSocket, LinuxSoPeerGroups, buffer);
                 var groups = new List<int>(length / 4);
                 for (var offset = 0; offset + 4 <= length; offset += 4)
                 {
@@ -78,14 +79,8 @@ public static class UnixPeerCredentialReader
 
                 return groups;
             }
-            catch (SocketException ex) when (ex.NativeErrorCode == 34 /* ERANGE: buffer too small */)
-            {
-                continue;
-            }
-            catch (SocketException)
-            {
+            if (error != LinuxRangeError)
                 break;
-            }
         }
 
         return Array.Empty<int>();
@@ -109,23 +104,34 @@ public static class UnixPeerCredentialReader
             groups.Add(BinaryPrimitives.ReadInt32LittleEndian(xucred[(12 + i * 4)..]));
         }
 
-        var pid = 0;
-        try
-        {
-            Span<byte> pidBuffer = stackalloc byte[4];
-            if (socket.GetRawSocketOption(MacSolLocal, MacLocalPeerPid, pidBuffer) >= 4)
-            {
-                pid = BinaryPrimitives.ReadInt32LittleEndian(pidBuffer);
-            }
-        }
-        catch (SocketException)
-        {
-            // The pid is only used in log lines.
-        }
+        var pidBuffer = new byte[4];
+        var pid = ReadOptionalSocketOption(socket, MacSolLocal, MacLocalPeerPid, pidBuffer, out var pidLength) == 0
+                  && pidLength == pidBuffer.Length
+            ? BinaryPrimitives.ReadInt32LittleEndian(pidBuffer)
+            : 0;
 
         // cr_groups[0] is the effective group id.
         return new UnixPeerCredentials(pid, uid, groups.Count > 0 ? groups[0] : -1, groups);
     }
+
+    // Socket.GetRawSocketOption can mark a connected socket disconnected when an optional query returns ERANGE.
+    // Calling getsockopt directly lets us retry or continue with the credentials the kernel already returned.
+    private static int ReadOptionalSocketOption(Socket socket, int level, int option, byte[] buffer, out int length)
+    {
+        uint size = (uint)buffer.Length;
+        if (GetSocketOption(socket.SafeHandle, level, option, buffer, ref size) != 0)
+        {
+            length = 0;
+            return Marshal.GetLastPInvokeError();
+        }
+
+        length = (int)Math.Min(size, (uint)buffer.Length);
+        return 0;
+    }
+
+    [DllImport("libc", EntryPoint = "getsockopt", SetLastError = true)]
+    private static extern int GetSocketOption(SafeSocketHandle socket, int level, int option,
+        [Out] byte[] buffer, ref uint length);
 }
 
 /// <summary>The service's own Unix ids (libc), used to build the <see cref="UnixManagementPolicy"/>.</summary>
