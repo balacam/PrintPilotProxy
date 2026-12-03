@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.2.0] - Unreleased
+## [1.2.0] - 2026-12-03
 
 - Added the Avalonia management console for Windows, Linux and macOS. It shares the management view models and 13 interface languages with WPF.
 - Added optional Linux and macOS desktop archives for x64 and arm64. macOS desktop archives include a `.app` bundle.
@@ -8,6 +8,7 @@
 - The Unix service saves configuration and an updated upstream password in one operation. The desktop console shows the service’s connection, configuration and retry status.
 - Includes the deny-by-default model and engine ACL and the translated connection warning threshold from the main branch.
 - The desktop refreshes the open window when the interface language changes. Optional Unix socket credential queries keep the management connection open if the platform cannot return additional peer metadata.
+- The Avalonia Diagnostics page renders localized status labels instead of Windows-only icon glyphs, and `deploy/linux/install.sh` explicitly sets executable permissions when installing the desktop binary.
 
 ## [1.1.0] - Development baseline
 ### Added (Linux and macOS, command-line management)

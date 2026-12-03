@@ -75,8 +75,9 @@ staging="$(mktemp -d "${PREFIX}/.install.XXXXXX")"
 trap 'rm -rf "${staging}"' EXIT
 cp -R "${source_dir}/service" "${source_dir}/cli" "${staging}/"
 parts=(service cli docs)
-if [ -x "${source_dir}/desktop/PrintPilotProxy.Desktop" ]; then
+if [ -f "${source_dir}/desktop/PrintPilotProxy.Desktop" ]; then
     cp -R "${source_dir}/desktop" "${staging}/"
+    chmod 0755 "${staging}/desktop/PrintPilotProxy.Desktop"
     parts+=(desktop)
 fi
 install -d -m 0755 "${staging}/docs"

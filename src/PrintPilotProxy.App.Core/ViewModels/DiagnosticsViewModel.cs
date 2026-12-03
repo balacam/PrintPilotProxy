@@ -269,6 +269,7 @@ public partial class DiagnosticItem : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusIcon))]
+    [NotifyPropertyChangedFor(nameof(StatusLabel))]
     [NotifyPropertyChangedFor(nameof(StatusBrushKey))]
     private bool _passed = false;
 
@@ -278,9 +279,11 @@ public partial class DiagnosticItem : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusIcon))]
+    [NotifyPropertyChangedFor(nameof(StatusLabel))]
     [NotifyPropertyChangedFor(nameof(StatusBrushKey))]
     private bool _isRunning = false;
 
     public string StatusIcon     => IsRunning ? "\uE895" : (Passed ? "\uE73E" : "\uE7BA");
+    public string StatusLabel    => IsRunning ? "..." : (Passed ? LocalizationService.Instance["Common.OK"] : LocalizationService.Instance["Common.Error"]);
     public string StatusBrushKey => IsRunning ? "WarningBrush" : (Passed ? "SuccessBrush" : "ErrorBrush");
 }

@@ -58,7 +58,8 @@ sudo dseditgroup -o edit -a alice -t user printpilotproxy   # macOS
 ## Headless Linux server walkthrough
 
 The steps below use the x64 archive; use `linux-arm64` on ARM servers. The archive is self-contained: no .NET runtime
-and no desktop libraries are needed.
+and no desktop libraries are needed (minimal server images without ICU need the distro's `libicu` package, e.g.
+`libicu74` on Ubuntu 24.04 or `libicu` on RHEL/Fedora).
 
 ### 1. Install
 

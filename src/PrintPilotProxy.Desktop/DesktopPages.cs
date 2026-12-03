@@ -179,7 +179,7 @@ internal sealed class DesktopPages : IPageViewFactory
 
     private static Control Diagnostics() => Stack(
         Panel(Actions(Text("OverallStatus", "section"), Action("Diag.RunAll", "RunAllCommand", primary: true))),
-        Checks("Results", "StatusIcon"));
+        Checks("Results", "StatusLabel"));
 
     private static Control Security()
     {
