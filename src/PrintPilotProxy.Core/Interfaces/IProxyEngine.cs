@@ -20,6 +20,15 @@ public interface IProxyEngine : IAsyncDisposable
     Task StopAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Brings the listeners in line with the machine's current addresses when the listener mode depends on them
+    /// (<see cref="ListenerMode.Auto"/> and <see cref="ListenerMode.SpecificAdapter"/>). Listeners on addresses that
+    /// are gone are closed and new addresses are bound; listeners on unchanged addresses, and the tunnels open on
+    /// them, are left alone. Does nothing when the engine is not running or the mode binds a fixed address.
+    /// </summary>
+    /// <returns><c>true</c> when the set of listeners changed.</returns>
+    Task<bool> RefreshListenersAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets the current proxy status.
     /// </summary>
     ProxyStatus GetStatus();

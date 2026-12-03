@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>PrintPilotProxy.Desktop</AssemblyName>
+    <ApplicationIcon>..\PrintPilotProxy.App\Resources\app.ico</ApplicationIcon>
+    <Description>PrintPilotProxy desktop management for Windows, Linux and macOS.</Description>
+    <AvaloniaVersion>11.3.23</AvaloniaVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PrintPilotProxy.App.Core\PrintPilotProxy.App.Core.csproj" />
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
+    <AvaloniaResource Include="..\PrintPilotProxy.App\Resources\app.png" Link="Assets/app.png" />
+  </ItemGroup>
+</Project>

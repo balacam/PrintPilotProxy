@@ -1,0 +1,15 @@
+#!/bin/sh
+# Sample git pre-push hook: runs scripts/verify.ps1 and blocks the push when it fails.
+# It is NOT enabled by default. To enable it for your clone, see "Pre-push verification" in docs/DEVELOPMENT.md:
+#   git config core.hooksPath scripts/hooks
+# Skip it once with: git push --no-verify
+
+root="$(git rev-parse --show-toplevel)" || exit 1
+
+if command -v pwsh >/dev/null 2>&1; then
+    shell=pwsh
+else
+    shell=powershell
+fi
+
+exec "$shell" -NoProfile -ExecutionPolicy Bypass -File "$root/scripts/verify.ps1"

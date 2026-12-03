@@ -189,6 +189,19 @@ public sealed class SecuritySettings
     /// Whether proxy authentication is required (optional, in addition to IP ACL).
     /// </summary>
     public bool RequireAuthentication { get; set; } = false;
+
+    /// <summary>
+    /// Whether the requested destination host must match <see cref="AllowedDestinationHosts"/> (PX-05). Off by default,
+    /// so existing configurations keep forwarding to any host on an allowed port. Applied without a proxy restart.
+    /// </summary>
+    public bool DestinationHostRestrictionsEnabled { get; set; } = false;
+
+    /// <summary>
+    /// Destination hosts allowed when <see cref="DestinationHostRestrictionsEnabled"/> is on: exact host names,
+    /// <c>*.example.com</c> wildcards (subdomains only), single IP addresses or CIDR ranges. Matched against the host
+    /// the client requested, not against what it resolves to; IP and CIDR entries match literal-IP requests only.
+    /// </summary>
+    public List<string> AllowedDestinationHosts { get; set; } = new();
 }
 
 /// <summary>

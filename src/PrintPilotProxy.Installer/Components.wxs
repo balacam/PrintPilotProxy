@@ -42,7 +42,16 @@
                         Description="Forward Proxy Service for PrintPilotProxy"
                         Start="auto"
                         Account="LocalSystem"
-                        ErrorControl="normal" />
+                        ErrorControl="normal">
+          <!-- Same recovery as deploy/Install-PrintPilotProxy.ps1 (sc failure reset= 86400 actions= restart/60000 x3):
+               if the service process itself dies, Windows restarts it after a minute. Engine failures inside a running
+               service are handled by the service's own supervisor. -->
+          <util:ServiceConfig FirstFailureActionType="restart"
+                              SecondFailureActionType="restart"
+                              ThirdFailureActionType="restart"
+                              RestartServiceDelayInSeconds="60"
+                              ResetPeriodInDays="1" />
+        </ServiceInstall>
         <ServiceControl Id="ServiceControl"
                         Name="PrintPilotProxy"
                         Start="install"

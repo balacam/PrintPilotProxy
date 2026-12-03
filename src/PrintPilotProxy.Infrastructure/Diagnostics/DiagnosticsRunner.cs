@@ -94,6 +94,18 @@ public sealed class DiagnosticsRunner : IDiagnosticsRunner
     private async Task<DiagnosticResult> CheckServiceAsync(CancellationToken cancellationToken)
     {
         var service = await _serviceManager.GetInfoAsync(cancellationToken);
+        if (!OperatingSystem.IsWindows())
+        {
+            // systemd or launchd; this check runs inside the service, so "not installed" means it was started by hand.
+            return service.Status switch
+            {
+                ServiceStatus.Running => Create("service", "Service", DiagnosticOutcome.Pass, "The PrintPilotProxy service is running under the system service manager."),
+                ServiceStatus.NotInstalled => Create("service", "Service", DiagnosticOutcome.Warning, "The service runs, but not as an installed system service (started by hand).", "Install it with the install script so it starts at boot (docs/LINUX.md)."),
+                ServiceStatus.Starting or ServiceStatus.Stopping => Create("service", "Service", DiagnosticOutcome.Warning, $"The service is {service.Status}.", "Wait for the transition to finish, then run the diagnostics again."),
+                _ => Create("service", "Service", DiagnosticOutcome.Warning, service.ErrorMessage ?? $"The service manager reports {service.Status}.", "Check 'systemctl status printpilotproxy' (Linux) or 'launchctl print system/com.printpilotproxy.service' (macOS).")
+            };
+        }
+
         return service.Status switch
         {
             ServiceStatus.Running => Create("service", "Windows Service", DiagnosticOutcome.Pass, "The PrintPilotProxy Windows Service is running."),
@@ -105,8 +117,11 @@ public sealed class DiagnosticsRunner : IDiagnosticsRunner
     }
 
     private static DiagnosticResult CheckIpc()
-        => Create("ipc", "Named Pipe IPC", DiagnosticOutcome.Pass,
-            "The service processed this diagnostics request through its local named pipe.");
+        => OperatingSystem.IsWindows()
+            ? Create("ipc", "Named Pipe IPC", DiagnosticOutcome.Pass,
+                "The service processed this diagnostics request through its local named pipe.")
+            : Create("ipc", "Management socket", DiagnosticOutcome.Pass,
+                "The service processed this diagnostics request through its local Unix domain socket.");
 
     private DiagnosticResult CheckProxy()
     {
@@ -161,6 +176,13 @@ public sealed class DiagnosticsRunner : IDiagnosticsRunner
     {
         var configuration = await _configurationManager.LoadAsync(cancellationToken);
         var status = await _firewallManager.GetStatusAsync(FirewallRuleNames.ManagedRule, cancellationToken);
+        if (status.Managed == false)
+        {
+            // Linux/macOS: not an error, a division of responsibility. Pass, with the pointer to the manual steps.
+            return Create("firewall", "Firewall", DiagnosticOutcome.Pass, status.ErrorMessage ?? "The firewall is not managed on this platform.",
+                "Make sure TCP on the listener port and UDP 37421 are open for the allowed clients.");
+        }
+
         if (status.ErrorMessage is not null)
         {
             return Create("firewall", "Windows Firewall", DiagnosticOutcome.Warning, status.ErrorMessage, "Review Windows Firewall availability and permissions.");

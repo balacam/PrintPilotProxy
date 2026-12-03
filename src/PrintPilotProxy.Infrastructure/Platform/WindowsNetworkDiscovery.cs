@@ -8,12 +8,35 @@ using PrintPilotProxy.Core.Models;
 
 namespace PrintPilotProxy.Infrastructure.Platform;
 
-public class WindowsNetworkDiscovery : INetworkInterfaceDiscovery
+/// <summary>
+/// Kept for source compatibility: the discovery was never Windows-specific. New code uses
+/// <see cref="NetworkInterfaceDiscovery"/>.
+/// </summary>
+public class WindowsNetworkDiscovery : NetworkInterfaceDiscovery
 {
+}
+
+/// <summary>
+/// Usable local addresses per adapter, for the Auto and SpecificAdapter listener modes and the adapter list shown to
+/// management clients. Built on <see cref="NetworkInterface"/>, which .NET implements on Windows (IP Helper), Linux
+/// (getifaddrs and /sys/class/net) and macOS (getifaddrs). Adapter names are the OS names: "Ethernet" or "Wi-Fi" on
+/// Windows, "eth0", "ens18", "wlp2s0" on Linux, "en0" on macOS; SpecificAdapter mode matches them as they are listed.
+/// </summary>
+public class NetworkInterfaceDiscovery : INetworkInterfaceDiscovery
+{
+    /// <summary>
+    /// Up, or (off Windows) Unknown: Linux reports operstate "unknown" for links that carry traffic but have no carrier
+    /// notion (tun/VPN, ppp, some virtual and container interfaces). Excluding them would leave a VPN-only server with
+    /// no usable address in Auto mode. Windows behaviour is unchanged (Up only).
+    /// </summary>
+    public static bool IsOperational(NetworkInterface ni)
+        => ni.OperationalStatus == OperationalStatus.Up ||
+           (!OperatingSystem.IsWindows() && ni.OperationalStatus == OperationalStatus.Unknown);
+
     public Task<IEnumerable<DiscoveredNetworkInterface>> GetInterfacesAsync()
     {
         var interfaces = NetworkInterface.GetAllNetworkInterfaces()
-            .Where(ni => ni.OperationalStatus == OperationalStatus.Up && 
+            .Where(ni => IsOperational(ni) &&
                          ni.NetworkInterfaceType != NetworkInterfaceType.Loopback)
             .Select(ni =>
             {
@@ -23,8 +46,12 @@ public class WindowsNetworkDiscovery : INetworkInterfaceDiscovery
                     .ToList();
 
                 var isPrivate = addresses.Any(IsPrivateIp);
+                if (addresses.Count == 0 && ni.OperationalStatus != OperationalStatus.Up)
+                {
+                    return null;
+                }
 
-                return new DiscoveredNetworkInterface
+                return (DiscoveredNetworkInterface?)new DiscoveredNetworkInterface
                 {
                     Name = ni.Name,
                     Description = ni.Description,
@@ -33,7 +60,9 @@ public class WindowsNetworkDiscovery : INetworkInterfaceDiscovery
                     IsPrivate = isPrivate,
                     Addresses = addresses.Select(a => a.ToString()).ToList()
                 };
-            });
+            })
+            .Where(ni => ni is not null)
+            .Select(ni => ni!);
 
         return Task.FromResult<IEnumerable<DiscoveredNetworkInterface>>(interfaces.ToList());
     }

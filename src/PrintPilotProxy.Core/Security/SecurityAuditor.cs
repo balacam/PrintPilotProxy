@@ -21,8 +21,30 @@ public sealed class SecurityAuditor : ISecurityAuditor
         audit.Checks.Add(CheckDestinationPorts(configuration));
         audit.Checks.Add(CheckBroadSubnets(configuration));
         audit.Checks.Add(CheckConfigurationValid(configuration));
+        audit.Checks.Add(CheckDestinationHosts(configuration));
 
         return audit;
+    }
+
+    /// <summary>
+    /// PX-05: without a host allow list an allowed client can tunnel to any reachable host on an allowed port,
+    /// internal ones included. The restriction is optional, so its absence is a hint (Info), not a warning.
+    /// </summary>
+    private static SecurityCheck CheckDestinationHosts(ProxyConfiguration config)
+    {
+        var restricted = config.Security.DestinationHostRestrictionsEnabled;
+        var count = config.Security.AllowedDestinationHosts?.Count ?? 0;
+        return new SecurityCheck
+        {
+            Id = "SEC008",
+            Name = "Destination hosts restricted",
+            Description = "Optionally, only specific destination hosts should be reachable through the proxy.",
+            Passed = restricted,
+            Level = restricted ? SecurityLevel.Secure : SecurityLevel.Info,
+            Message = restricted ? "Sec.Check.Sec008.MsgPass" : "Sec.Check.Sec008.MsgOff",
+            MessageArgs = restricted ? new[] { count.ToString() } : Array.Empty<string>(),
+            Remediation = restricted ? null : "Sec.Check.Sec008.FixOff"
+        };
     }
 
     private static SecurityCheck CheckPublicAccess(ProxyConfiguration config)

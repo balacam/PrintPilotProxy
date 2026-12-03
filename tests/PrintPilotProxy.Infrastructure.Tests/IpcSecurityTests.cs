@@ -34,6 +34,7 @@ public class IpcSecurityTests
     [InlineData(IpcMessageTypes.StopProxy)]
     [InlineData(IpcMessageTypes.RestartProxy)]
     [InlineData(IpcMessageTypes.UpdateConfiguration)]
+    [InlineData(IpcMessageTypes.UpdateConfigurationWithUpstreamPassword)]
     [InlineData(IpcMessageTypes.ApplyFirewallRule)]
     [InlineData(IpcMessageTypes.RemoveFirewallRule)]
     public void PrivilegedCommands_AreClassifiedCorrectly(string commandType)

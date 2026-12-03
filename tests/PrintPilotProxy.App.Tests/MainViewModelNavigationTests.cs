@@ -24,6 +24,10 @@ public class MainViewModelNavigationTests
         services.AddLogging();
         PrintPilotProxy.Infrastructure.InfrastructureServiceExtensions.AddInfrastructureServices(services);
         services.AddSingleton(ipcService);
+        services.AddTransient<IPollingTimer, DispatcherPollingTimer>();
+        services.AddSingleton<IPageViewFactory, WpfPageViewFactory>();
+        services.AddSingleton(Mock.Of<IDialogService>());
+        services.AddSingleton<StatusPoller>();
         services.AddSingleton<MainViewModel>();
         services.AddTransient<DashboardViewModel>();
         services.AddTransient<NetworkSettingsViewModel>();
@@ -141,7 +145,7 @@ public class MainViewModelNavigationTests
 
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        thread.Join(5000);
+        thread.Join(5000).Should().BeTrue("navigation should finish within five seconds");
 
         if (threadException != null)
         {
@@ -292,18 +296,14 @@ public class MainViewModelNavigationTests
         {
             try
             {
-                var services = new ServiceCollection();
-                services.AddLogging();
-                PrintPilotProxy.Infrastructure.InfrastructureServiceExtensions.AddInfrastructureServices(services);
-                services.AddSingleton<IpcClientService>();
-                services.AddSingleton<MainViewModel>();
-                var sp = services.BuildServiceProvider();
+                EnsureWpfApplication();
+                using var sp = App.ConfigureServices();
 
                 var ipcService = sp.GetRequiredService<IpcClientService>();
                 ipcService.Should().NotBeNull();
 
                 var mainVm = sp.GetRequiredService<MainViewModel>();
-                mainVm.Should().NotBeNull();
+                mainVm.CurrentPage.Should().BeOfType<DashboardPage>();
             }
             catch (Exception ex)
             {
@@ -313,7 +313,7 @@ public class MainViewModelNavigationTests
 
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        thread.Join(5000);
+        thread.Join(5000).Should().BeTrue("the dependency injection test should finish within five seconds");
 
         if (threadException != null)
         {

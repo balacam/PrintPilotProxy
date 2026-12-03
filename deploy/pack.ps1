@@ -34,7 +34,11 @@ dotnet publish src/PrintPilotProxy.Cli/PrintPilotProxy.Cli.csproj -c Release -r 
 
 Write-Host "==> Building WiX MSI Installer..." -ForegroundColor Cyan
 New-Item "C:\Temp\wixobj" -ItemType Directory -Force | Out-Null
-dotnet build src/PrintPilotProxy.Installer/PrintPilotProxy.Installer.wixproj -c Release -p:OutputName="PrintPilotProxy-$Version-x64" -p:IntermediateOutputPath="C:\Temp\wixobj\\"
+# The installer derives both its output name and the MSI ProductVersion from $(Version), so passing it here keeps the
+# file name, the MSI version and the binaries in step even when -Version overrides Directory.Build.props.
+# The project's default output is its own bin folder (an ad-hoc build must never overwrite a released MSI), so the
+# release build names publish\ explicitly. This script is the only path that writes release artifacts there.
+dotnet build src/PrintPilotProxy.Installer/PrintPilotProxy.Installer.wixproj -c Release -p:Version=$Version -p:IntermediateOutputPath="C:\Temp\wixobj\\" -p:OutputPath="$publishDir\\"
 
 Write-Host "==> Creating Portable ZIP archive..." -ForegroundColor Cyan
 $portableStage = Join-Path $rootDir "obj_portable_stage"

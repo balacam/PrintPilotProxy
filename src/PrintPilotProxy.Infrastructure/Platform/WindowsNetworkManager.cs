@@ -13,6 +13,10 @@ using PrintPilotProxy.Core.Models;
 
 namespace PrintPilotProxy.Infrastructure.Platform
 {
+    /// <summary>
+    /// Port checks, DNS and connectivity tests and the adapter list. Despite the historical name nothing here is
+    /// Windows-specific; the same class is registered on Linux and macOS.
+    /// </summary>
     public class WindowsNetworkManager : IPlatformNetworkManager
     {
         private readonly ILogger<WindowsNetworkManager> _logger;
@@ -29,7 +33,7 @@ namespace PrintPilotProxy.Infrastructure.Platform
             var interfaces = new List<NetworkInterfaceInfo>();
             foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
             {
-                if (ni.OperationalStatus == OperationalStatus.Up && 
+                if (NetworkInterfaceDiscovery.IsOperational(ni) &&
                     (ni.NetworkInterfaceType != NetworkInterfaceType.Loopback))
                 {
                     var props = ni.GetIPProperties();

@@ -1,6 +1,6 @@
 # Deployment Guide
 
-This document details the installation, upgrade, and uninstallation procedures for PrintPilotProxy.
+This document details the installation, upgrade, and uninstallation procedures for PrintPilotProxy on Windows. Linux and macOS: [LINUX.md](LINUX.md).
 
 ## 1. Installation
 
@@ -20,7 +20,7 @@ PrintPilotProxy provides two release options for 64-bit Windows systems (Windows
 5. The installer will automatically:
    * Install application binaries to `C:\Program Files\PrintPilotProxy\`
    * Create application data directories in `C:\ProgramData\PrintPilotProxy\`
-   * Register and start the `PrintPilotProxy` Windows Service automatically
+   * Register and start the `PrintPilotProxy` Windows Service automatically, with service recovery set to restart the service after 60 seconds on the first, second and later failures (failure count reset after one day), the same as `deploy/Install-PrintPilotProxy.ps1`
    * Create a Start Menu shortcut named **PrintPilotProxy** targeting the WPF Administration UI.
 
 **Quiet / Unattended Installation (Sysadmins):**
@@ -38,6 +38,7 @@ For advanced users or portable testing environments:
 **Running the Windows Service manually from Portable Package:**
 ```cmd
 sc.exe create PrintPilotProxy binPath= "C:\path\to\bin\Service\PrintPilotProxy.Service.exe" start= auto
+sc.exe failure PrintPilotProxy reset= 86400 actions= restart/60000/restart/60000/restart/60000
 sc.exe start PrintPilotProxy
 ```
 
@@ -84,6 +85,21 @@ During an upgrade, **PrintPilotProxy strictly preserves all data** in `C:\Progra
 > [!NOTE]
 > Major upgrades do **NOT** execute data directory deletion logic (`RemoveFolder`). Persistent configurations remain intact across version transitions.
 
+**Upgrading from 1.0.2 or earlier** (changes an operator can notice):
+* **Firewall**: the first time the new service applies its firewall configuration (every proxy start and every
+  configuration apply does; with `AutoStartProxy` on that is right after the upgrade), the single
+  all-protocol rule `PrintPilotProxy` is replaced by an inbound TCP rule on the listener port, and
+  `PrintPilotProxy Discovery (UDP-In)` is created for UDP 37421 (both for the service executable, every profile,
+  same remote-address scope as before). An inbound rule for `PrintPilotProxy.App.exe` that
+  `deploy/Install-PrintPilotProxy.ps1` used to add shares the name `PrintPilotProxy` and disappears with it.
+* **config.json**: loads unchanged. Only a file that has no `clientAccess` section, or no `clientAccess.mode`, behaves
+  differently: it is now treated as `AllowList` (deny by default) instead of `AllowAll`, with a warning in the log. A
+  file written by the 1.0.2 Management App always states the mode. The new `security.destinationHostRestrictionsEnabled`
+  and `security.allowedDestinationHosts` are optional and off when absent.
+* **Logs**: much less per connection. The `[DIAG]` step-by-step lines are Debug now; refused and failed requests are
+  one warning line each (`Proxy request denied: ...`, `Proxy request failed: ...`), also when
+  `Logging.RequestLoggingEnabled` is false. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md#reading-the-log).
+
 ### 2.3 Configuration Backup & Migration Safety
 
 Before applying major schema migrations, PrintPilotProxy creates an automatic configuration snapshot in `C:\ProgramData\PrintPilotProxy\backups\config_backup_<timestamp>.json`.
@@ -109,9 +125,12 @@ To perform a quiet uninstallation via Command Prompt or PowerShell (elevated):
 ```cmd
 msiexec.exe /x PrintPilotProxy-<version>-x64.msi /qn /l*v uninstall.log
 ```
-Alternatively, uninstall using the Product Code:
-```cmd
-msiexec.exe /x {23B78834-C90D-4BF7-B0BA-7EB64719778B} /qn
+Alternatively, uninstall by Product Code. The MSI does not fix one (`Package.wxs` sets only the `UpgradeCode`), so
+every build gets its own ProductCode; read the installed one first:
+```powershell
+Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\* |
+    Where-Object DisplayName -eq 'PrintPilotProxy' | Select-Object PSChildName, DisplayVersion
+msiexec.exe /x {<PSChildName from above>} /qn
 ```
 
 ### 3.3 What Gets Removed vs Preserved
@@ -120,7 +139,7 @@ msiexec.exe /x {23B78834-C90D-4BF7-B0BA-7EB64719778B} /qn
 * `C:\Program Files\PrintPilotProxy\` (All binaries, libraries, and app files)
 * **PrintPilotProxy** Windows Service registration (`sc.exe delete PrintPilotProxy`)
 * Start Menu shortcut (`PrintPilotProxy`)
-* Managed Windows Firewall rule (`PrintPilotProxy-Inbound`)
+* Managed Windows Firewall rules (`PrintPilotProxy` and `PrintPilotProxy Discovery (UDP-In)`), deleted by name
 * `C:\ProgramData\PrintPilotProxy\` directory (configuration, logs, backups)
 
 > [!WARNING]

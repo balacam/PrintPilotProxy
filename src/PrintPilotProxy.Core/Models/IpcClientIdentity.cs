@@ -28,6 +28,13 @@ public sealed class IpcClientIdentity
     /// <summary>Indicates whether the caller SID matches the active console desktop session user.</summary>
     public bool IsActiveConsoleUser { get; init; }
 
+    /// <summary>
+    /// The peer's user id on Linux and macOS (from SO_PEERCRED / LOCAL_PEERCRED), null on Windows. On those platforms
+    /// root and the service account map to <see cref="IsLocalSystem"/>, members of the service's group to
+    /// <see cref="IsActiveConsoleUser"/> (the Windows "person at the console" policy).
+    /// </summary>
+    public int? UnixUserId { get; init; }
+
     /// <summary>Returns a default anonymous/unknown identity for unauthenticated or test contexts.</summary>
     public static IpcClientIdentity Unknown { get; } = new()
     {

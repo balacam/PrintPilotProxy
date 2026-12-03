@@ -21,7 +21,8 @@ public sealed class IpcSecurityValidator : IIpcSecurityValidator
         IpcMessageTypes.GetFirewallStatus,
         IpcMessageTypes.RunDiagnostics,
         IpcMessageTypes.RunInternetTest,
-        IpcMessageTypes.GetSecurityAudit
+        IpcMessageTypes.GetSecurityAudit,
+        IpcMessageTypes.GetBackups
     };
 
     private static readonly HashSet<string> PrivilegedCommands = new(StringComparer.OrdinalIgnoreCase)
@@ -30,8 +31,12 @@ public sealed class IpcSecurityValidator : IIpcSecurityValidator
         IpcMessageTypes.StopProxy,
         IpcMessageTypes.RestartProxy,
         IpcMessageTypes.UpdateConfiguration,
+        IpcMessageTypes.UpdateConfigurationWithUpstreamPassword,
         IpcMessageTypes.ApplyFirewallRule,
-        IpcMessageTypes.RemoveFirewallRule
+        IpcMessageTypes.RemoveFirewallRule,
+        IpcMessageTypes.BackupConfiguration,
+        IpcMessageTypes.RestoreConfiguration,
+        IpcMessageTypes.UpdateUpstreamProxy
     };
 
     private readonly ILogger<IpcSecurityValidator> _logger;

@@ -22,6 +22,7 @@ public class UnobtaniumProxyEngineTests
     {
         _mockAcl.Setup(a => a.IsAllowed(It.IsAny<IPAddress>())).Returns(true);
         _mockAcl.Setup(a => a.IsDestinationPortAllowed(It.IsAny<int>())).Returns(true);
+        _mockAcl.Setup(a => a.IsDestinationHostAllowed(It.IsAny<string>())).Returns(true);
         _mockDataProtector.Setup(d => d.Unprotect(It.IsAny<string>())).Returns("unprotected");
         _mockDataProtector.Setup(d => d.Protect(It.IsAny<string>())).Returns("protected");
         _mockNetworkDiscovery.Setup(n => n.GetInterfacesAsync())
@@ -44,7 +45,7 @@ public class UnobtaniumProxyEngineTests
             _mockAcl.Object,
             _mockNetworkDiscovery.Object,
             _mockDataProtector.Object,
-            _mockAuthenticator.Object);
+            _mockAuthenticator.Object, pathProvider: TestPaths.Provider);
 
         var status = engine.GetStatus();
 
@@ -73,7 +74,7 @@ public class UnobtaniumProxyEngineTests
             _mockAcl.Object,
             _mockNetworkDiscovery.Object,
             _mockDataProtector.Object,
-            _mockAuthenticator.Object);
+            _mockAuthenticator.Object, pathProvider: TestPaths.Provider);
 
         var config = new ProxyConfiguration
         {
@@ -113,7 +114,7 @@ public class UnobtaniumProxyEngineTests
             _mockAcl.Object,
             _mockNetworkDiscovery.Object,
             _mockDataProtector.Object,
-            _mockAuthenticator.Object);
+            _mockAuthenticator.Object, pathProvider: TestPaths.Provider);
 
         var config = new ProxyConfiguration
         {
@@ -152,7 +153,7 @@ public class UnobtaniumProxyEngineTests
             _mockAcl.Object,
             _mockNetworkDiscovery.Object,
             _mockDataProtector.Object,
-            _mockAuthenticator.Object);
+            _mockAuthenticator.Object, pathProvider: TestPaths.Provider);
 
         var config = new ProxyConfiguration
         {
@@ -189,7 +190,7 @@ public class UnobtaniumProxyEngineTests
             _mockAcl.Object,
             _mockNetworkDiscovery.Object,
             _mockDataProtector.Object,
-            _mockAuthenticator.Object);
+            _mockAuthenticator.Object, pathProvider: TestPaths.Provider);
 
         var config = new ProxyConfiguration
         {
@@ -226,7 +227,7 @@ public class UnobtaniumProxyEngineTests
             _mockAcl.Object,
             _mockNetworkDiscovery.Object,
             _mockDataProtector.Object,
-            _mockAuthenticator.Object);
+            _mockAuthenticator.Object, pathProvider: TestPaths.Provider);
 
         var config = new ProxyConfiguration
         {
@@ -262,7 +263,7 @@ public class UnobtaniumProxyEngineTests
         _mockAuthenticator.Setup(a => a.Authenticate(It.IsAny<string>(), It.IsAny<IPAddress>()))
             .Returns(AuthenticationResult.Failure("Missing header"));
         var engine = new UnobtaniumProxyEngine(NullLogger<UnobtaniumProxyEngine>.Instance,
-            _mockAcl.Object, _mockNetworkDiscovery.Object, _mockDataProtector.Object, _mockAuthenticator.Object);
+            _mockAcl.Object, _mockNetworkDiscovery.Object, _mockDataProtector.Object, _mockAuthenticator.Object, pathProvider: TestPaths.Provider);
         try
         {
             await engine.StartAsync(new ProxyConfiguration
@@ -287,7 +288,7 @@ public class UnobtaniumProxyEngineTests
     public async Task Start_WithRequiredAuthenticationButNoAuthenticator_FailsClosed()
     {
         var engine = new UnobtaniumProxyEngine(NullLogger<UnobtaniumProxyEngine>.Instance,
-            _mockAcl.Object, _mockNetworkDiscovery.Object, _mockDataProtector.Object);
+            _mockAcl.Object, _mockNetworkDiscovery.Object, _mockDataProtector.Object, pathProvider: TestPaths.Provider);
         var start = () => engine.StartAsync(new ProxyConfiguration { Security = new SecuritySettings { RequireAuthentication = true } });
         await start.Should().ThrowAsync<InvalidOperationException>();
     }

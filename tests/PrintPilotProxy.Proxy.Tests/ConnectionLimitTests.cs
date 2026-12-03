@@ -34,6 +34,7 @@ public class ConnectionLimitTests
         var acl = new Mock<IAccessControlList>();
         acl.Setup(a => a.IsAllowed(It.IsAny<IPAddress>())).Returns(true);
         acl.Setup(a => a.IsDestinationPortAllowed(It.IsAny<int>())).Returns(true);
+        acl.Setup(a => a.IsDestinationHostAllowed(It.IsAny<string>())).Returns(true);
         var discovery = new Mock<INetworkInterfaceDiscovery>();
         discovery.Setup(n => n.GetInterfacesAsync()).ReturnsAsync(new List<DiscoveredNetworkInterface>
         {
@@ -41,7 +42,7 @@ public class ConnectionLimitTests
         });
         var protector = new Mock<IDataProtector>();
         protector.Setup(d => d.Unprotect(It.IsAny<string>())).Returns("x");
-        return new UnobtaniumProxyEngine(NullLogger<UnobtaniumProxyEngine>.Instance, acl.Object, discovery.Object, protector.Object);
+        return new UnobtaniumProxyEngine(NullLogger<UnobtaniumProxyEngine>.Instance, acl.Object, discovery.Object, protector.Object, pathProvider: TestPaths.Provider);
     }
 
     private static ProxyConfiguration Config(int proxyPort, int maxConnections) => new()
@@ -69,8 +70,7 @@ public class ConnectionLimitTests
                     using (client)
                     {
                         var stream = client.GetStream();
-                        var buffer = new byte[4096];
-                        await stream.ReadAsync(buffer, ct);
+                        await HttpTestKit.ReadRequestHeadAsync(stream, ct);
                         var response = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok";
                         await stream.WriteAsync(Encoding.ASCII.GetBytes(response), ct);
                     }
@@ -89,9 +89,8 @@ public class ConnectionLimitTests
         var request = $"GET http://127.0.0.1:{originPort}/ HTTP/1.1\r\nHost: 127.0.0.1:{originPort}\r\nConnection: close\r\n\r\n";
         await stream.WriteAsync(Encoding.ASCII.GetBytes(request), ct);
 
-        var buffer = new byte[4096];
-        var read = await stream.ReadAsync(buffer, ct);
-        return Encoding.ASCII.GetString(buffer, 0, read);
+        // Until the status line is complete: one read may return less.
+        return await HttpTestKit.ReadUntilAsync(stream, "\r\n", ct);
     }
 
     [Fact]

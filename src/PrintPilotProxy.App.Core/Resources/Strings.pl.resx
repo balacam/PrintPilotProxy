@@ -1,0 +1,432 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+<data name="Common.Na" xml:space="preserve"><value>N/D</value></data>
+<data name="Common.Unknown" xml:space="preserve"><value>Nieznany</value></data>
+<data name="Common.Error" xml:space="preserve"><value>Błąd</value></data>
+<data name="Common.OK" xml:space="preserve"><value>OK</value></data>
+<data name="Common.All" xml:space="preserve"><value>Dowolny</value></data>
+<data name="Common.AllPorts" xml:space="preserve"><value>Wszystkie porty</value></data>
+<data name="Common.Private" xml:space="preserve"><value>Prywatny</value></data>
+<data name="Common.Public" xml:space="preserve"><value>Publiczny</value></data>
+<data name="Common.Milliseconds" xml:space="preserve"><value>{0} ms</value></data>
+<data name="Nav.Dashboard" xml:space="preserve"><value>Panel główny</value></data>
+<data name="Nav.NetworkSettings" xml:space="preserve"><value>Ustawienia sieci</value></data>
+<data name="Nav.AllowedClients" xml:space="preserve"><value>Dozwoleni klienci</value></data>
+<data name="Nav.Firewall" xml:space="preserve"><value>Zapora sieciowa</value></data>
+<data name="Nav.Service" xml:space="preserve"><value>Usługa</value></data>
+<data name="Nav.Logs" xml:space="preserve"><value>Dzienniki</value></data>
+<data name="Nav.Diagnostics" xml:space="preserve"><value>Diagnostyka</value></data>
+<data name="Nav.Security" xml:space="preserve"><value>Bezpieczeństwo</value></data>
+<data name="Nav.Language" xml:space="preserve"><value>Język</value></data>
+<data name="MainWindow.Status" xml:space="preserve"><value>Status: </value></data>
+<data name="MainWindow.Listen" xml:space="preserve"><value>Nasłuch: </value></data>
+<data name="MainWindow.ServiceUnavailable" xml:space="preserve"><value>USŁUGA NIEDOSTĘPNA</value></data>
+<data name="Tray.Open" xml:space="preserve"><value>Otwórz PrintPilotProxy</value></data>
+<data name="Tray.StartProxy" xml:space="preserve"><value>Uruchom proxy</value></data>
+<data name="Tray.StopProxy" xml:space="preserve"><value>Zatrzymaj proxy</value></data>
+<data name="Tray.RestartProxy" xml:space="preserve"><value>Uruchom ponownie proxy</value></data>
+<data name="Tray.Diagnostics" xml:space="preserve"><value>Diagnostyka</value></data>
+<data name="Tray.OpenLogFolder" xml:space="preserve"><value>Otwórz folder dzienników</value></data>
+<data name="Tray.Exit" xml:space="preserve"><value>Zakończ</value></data>
+<data name="Action.Refresh" xml:space="preserve"><value>↻  Odśwież</value></data>
+<data name="Action.Apply" xml:space="preserve"><value>⚡  Zastosuj</value></data>
+<data name="Action.Reset" xml:space="preserve"><value>↺  Resetuj</value></data>
+<data name="Action.Reload" xml:space="preserve"><value>↻  Załaduj ponownie</value></data>
+<data name="Action.Add" xml:space="preserve"><value>+  Dodaj</value></data>
+<data name="Page.Dashboard" xml:space="preserve"><value>Panel główny</value></data>
+<data name="Dash.ProxyState" xml:space="preserve"><value>Stan proxy</value></data>
+<data name="Dash.Uptime" xml:space="preserve"><value>Czas pracy</value></data>
+<data name="Dash.TotalRequests" xml:space="preserve"><value>Łączna liczba żądań</value></data>
+<data name="Dash.Errors" xml:space="preserve"><value>Błędy</value></data>
+<data name="Dash.ListeningAddress" xml:space="preserve"><value>Adres nasłuchiwania</value></data>
+<data name="Dash.AccessMode" xml:space="preserve"><value>Tryb dostępu</value></data>
+<data name="Dash.AllowedClients" xml:space="preserve"><value>Dozwoleni klienci</value></data>
+<data name="Dash.AllowedPorts" xml:space="preserve"><value>Dozwolone porty</value></data>
+<data name="Dash.RecentActivity" xml:space="preserve"><value>Ostatnia aktywność</value></data>
+<data name="Dash.ServiceUnavailable" xml:space="preserve"><value>Usługa niedostępna</value></data>
+<data name="Dash.Msgs.LoadError" xml:space="preserve"><value>Błąd: {0}</value></data>
+<data name="Page.NetworkSettings" xml:space="preserve"><value>Ustawienia sieci</value></data>
+<data name="Net.ListenerMode" xml:space="preserve"><value>Tryb nasłuchiwania</value></data>
+<data name="Net.ChooseInterface" xml:space="preserve"><value>Wybierz interfejs sieciowy, na którym nasłuchuje proxy.</value></data>
+<data name="Net.ModeAuto" xml:space="preserve"><value>Automatyczny  (Domyślny - użyj wszystkich prywatnych interfejsów sieciowych)</value></data>
+<data name="Net.ModeAdapter" xml:space="preserve"><value>Określony adapter sieciowy  (wybierz spośród wykrytych adapterów)</value></data>
+<data name="Net.ModeSpecificIp" xml:space="preserve"><value>Określony adres IP  (wpisz ręcznie)</value></data>
+<data name="Net.PortAndLimits" xml:space="preserve"><value>Port i limity</value></data>
+<data name="Net.ProxyPort" xml:space="preserve"><value>Port proxy</value></data>
+<data name="Net.DefaultPort" xml:space="preserve"><value>Domyślny: 3128</value></data>
+<data name="Net.MaxConnections" xml:space="preserve"><value>Próg ostrzeżenia o połączeniach</value></data>
+<data name="Net.DefaultConnections" xml:space="preserve"><value>Powyżej zapisywane jest ostrzeżenie; połączenia nie są odrzucane. Domyślnie: 1000</value></data>
+<data name="Net.TimeoutSeconds" xml:space="preserve"><value>Limit czasu (sekundy)</value></data>
+<data name="Net.DefaultTimeout" xml:space="preserve"><value>Domyślny: 120</value></data>
+<data name="Net.Msgs.LoadFailed" xml:space="preserve"><value>Nie można załadować konfiguracji z usługi.</value></data>
+<data name="Net.Msgs.LoadError" xml:space="preserve"><value>Błąd ładowania: {0}</value></data>
+<data name="Net.Msgs.ResetDone" xml:space="preserve"><value>Ustawienia przywrócone do ostatnich zapisanych wartości.</value></data>
+<data name="Net.Msgs.PortInvalid" xml:space="preserve"><value>Port &apos;{0}&apos; jest nieprawidłowy. Musi wynosić od 1 do 65535.</value></data>
+<data name="Net.Msgs.MaxConnectionsInvalid" xml:space="preserve"><value>Próg ostrzeżenia o połączeniach musi mieścić się w zakresie od 1 do 100000.</value></data>
+<data name="Net.Msgs.TimeoutInvalid" xml:space="preserve"><value>Limit czasu musi wynosić od 1 do 3600 sekund.</value></data>
+<data name="Net.Msgs.SelectAdapter" xml:space="preserve"><value>Proszę wybrać adapter sieciowy.</value></data>
+<data name="Net.Msgs.IpInvalid" xml:space="preserve"><value>&apos;{0}&apos; nie jest prawidłowym adresem IP.</value></data>
+<data name="Net.Msgs.IpNotLocal" xml:space="preserve"><value>Adres IP &apos;{0}&apos; nie jest przypisany do żadnego lokalnego interfejsu sieciowego.&amp;#10;Dostępne: {1}</value></data>
+<data name="Net.Msgs.ReadConfigFailed" xml:space="preserve"><value>Nie można odczytać bieżącej konfiguracji z usługi.</value></data>
+<data name="Net.Msgs.Applied" xml:space="preserve"><value>Konfiguracja zastosowana pomyślnie. Proxy uruchomione ponownie z nowymi ustawieniami.</value></data>
+<data name="Net.Msgs.ApplyFailed" xml:space="preserve"><value>Zastosowanie nie powiodło się: {0}</value></data>
+<data name="Net.Msgs.UnexpectedError" xml:space="preserve"><value>Nieoczekiwany błąd: {0}</value></data>
+<data name="Page.AllowedClients" xml:space="preserve"><value>Dozwoleni klienci</value></data>
+<data name="Cli.ClientAccessMode" xml:space="preserve"><value>Tryb dostępu klientów</value></data>
+<data name="Cli.AllowAllWithHint" xml:space="preserve"><value>●  Zezwalaj wszystkim klientom  —  każdy osiągalny adres IP może używać proxy</value></data>
+<data name="Cli.AllowAllHint" xml:space="preserve"><value>⚠ &apos;Zezwalaj wszystkim&apos; jest wygodne, ale każde urządzenie w sieci może używać tego proxy.</value></data>
+<data name="Cli.AllowListWithHint" xml:space="preserve"><value>●  Zezwalaj tylko określonym klientom  —  lista dozwolonych IP / CIDR</value></data>
+<data name="Cli.AddClient" xml:space="preserve"><value>Dodaj klienta</value></data>
+<data name="Cli.Name" xml:space="preserve"><value>Nazwa</value></data>
+<data name="Cli.IpOrCidr" xml:space="preserve"><value>IP / CIDR</value></data>
+<data name="Cli.DescriptionOptional" xml:space="preserve"><value>Opis (opcjonalnie)</value></data>
+<data name="Cli.ClientList" xml:space="preserve"><value>Lista klientów</value></data>
+<data name="Cli.RemoveSelected" xml:space="preserve"><value>✖  Usuń zaznaczone</value></data>
+<data name="Cli.Msgs.LoadFailed" xml:space="preserve"><value>Nie można załadować konfiguracji z usługi.</value></data>
+<data name="Cli.Msgs.LoadError" xml:space="preserve"><value>Błąd ładowania: {0}</value></data>
+<data name="Cli.Msgs.NameRequired" xml:space="preserve"><value>Nazwa klienta jest wymagana.</value></data>
+<data name="Cli.Msgs.IpOrCidrInvalid" xml:space="preserve"><value>&apos;{0}&apos; nie jest prawidłowym adresem IP ani notacją CIDR.</value></data>
+<data name="Cli.Msgs.SelectClientToRemove" xml:space="preserve"><value>Wybierz klienta do usunięcia.</value></data>
+<data name="Cli.Msgs.ConfigNotLoaded" xml:space="preserve"><value>Konfiguracja nie została załadowana.</value></data>
+<data name="Cli.Msgs.Saved" xml:space="preserve"><value>Konfiguracja dostępu klientów zapisana i zastosowana.</value></data>
+<data name="Cli.Msgs.ApplyFailed" xml:space="preserve"><value>Zastosowanie nie powiodło się: {0}</value></data>
+<data name="Cli.Msgs.Error" xml:space="preserve"><value>Błąd: {0}</value></data>
+<data name="Page.Firewall" xml:space="preserve"><value>Zapora sieciowa</value></data>
+<data name="Fw.Rule" xml:space="preserve"><value>Reguła zapory sieciowej PrintPilotProxy</value></data>
+<data name="Fw.RuleName" xml:space="preserve"><value>Nazwa reguły:</value></data>
+<data name="Fw.Status" xml:space="preserve"><value>Status:</value></data>
+<data name="Fw.Port" xml:space="preserve"><value>Port:</value></data>
+<data name="Fw.Protocol" xml:space="preserve"><value>Protokół:</value></data>
+<data name="Fw.LocalScope" xml:space="preserve"><value>Zakres lokalny:</value></data>
+<data name="Fw.RuleExists" xml:space="preserve"><value>Reguła istnieje</value></data>
+<data name="Fw.RuleNotFound" xml:space="preserve"><value>Reguła nie znaleziona</value></data>
+<data name="Fw.ServiceUnavailable" xml:space="preserve"><value>Usługa niedostępna</value></data>
+<data name="Fw.ProtocolTcp" xml:space="preserve"><value>TCP</value></data>
+<data name="Fw.DirectionInbound" xml:space="preserve"><value>Przychodzący</value></data>
+<data name="Fw.Msgs.CreateUpdate" xml:space="preserve"><value>✔  Utwórz / zaktualizuj regułę</value></data>
+<data name="Fw.Msgs.RemoveRule" xml:space="preserve"><value>✖  Usuń regułę</value></data>
+<data name="Fw.Msgs.LoadError" xml:space="preserve"><value>Błąd ładowania stanu zapory: {0}</value></data>
+<data name="Fw.Msgs.Applied" xml:space="preserve"><value>Reguła zapory zastosowana pomyślnie.</value></data>
+<data name="Fw.Msgs.Removed" xml:space="preserve"><value>Reguła zapory usunięta.</value></data>
+<data name="Fw.Msgs.Failed" xml:space="preserve"><value>Niepowodzenie: {0}</value></data>
+<data name="Fw.Msgs.Error" xml:space="preserve"><value>Błąd: {0}</value></data>
+<data name="Page.Service" xml:space="preserve"><value>Usługa</value></data>
+<data name="Svc.Header" xml:space="preserve"><value>Usługa Windows i silnik proxy</value></data>
+<data name="Svc.ServiceStatus" xml:space="preserve"><value>Status usługi:</value></data>
+<data name="Svc.StartupType" xml:space="preserve"><value>Typ uruchamiania:</value></data>
+<data name="Svc.ProxyState" xml:space="preserve"><value>Stan proxy:</value></data>
+<data name="Svc.Listening" xml:space="preserve"><value>Nasłuchuje:</value></data>
+<data name="Svc.Uptime" xml:space="preserve"><value>Czas pracy:</value></data>
+<data name="Svc.TotalRequests" xml:space="preserve"><value>Łączna liczba żądań:</value></data>
+<data name="Svc.TotalErrors" xml:space="preserve"><value>Łączna liczba błędów:</value></data>
+<data name="Svc.ActiveConnections" xml:space="preserve"><value>Aktywne połączenia:</value></data>
+<data name="Svc.NotInstalled" xml:space="preserve"><value>Nie zainstalowano</value></data>
+<data name="Svc.Unavailable" xml:space="preserve"><value>Niedostępne</value></data>
+<data name="Svc.AutoRestart" xml:space="preserve"><value>Automatycznie ponów przy awariach silnika proxy</value></data>
+<data name="Svc.StartService" xml:space="preserve"><value>▶  Uruchom usługę</value></data>
+<data name="Svc.StopService" xml:space="preserve"><value>⏹  Zatrzymaj usługę</value></data>
+<data name="Svc.RestartService" xml:space="preserve"><value>↺  Uruchom ponownie usługę</value></data>
+<data name="Svc.ApplyRecovery" xml:space="preserve"><value>Zastosuj ustawienie odzyskiwania</value></data>
+<data name="Svc.Msgs.Started" xml:space="preserve"><value>Usługa Windows uruchomiona.</value></data>
+<data name="Svc.Msgs.Stopped" xml:space="preserve"><value>Usługa Windows zatrzymana.</value></data>
+<data name="Svc.Msgs.Restarted" xml:space="preserve"><value>Usługa Windows uruchomiona ponownie.</value></data>
+<data name="Svc.Msgs.ServiceRequired" xml:space="preserve"><value>Usługa Windows musi być uruchomiona, aby zaktualizować ustawienia odzyskiwania.</value></data>
+<data name="Svc.Msgs.RecoveryUpdated" xml:space="preserve"><value>Ustawienie odzyskiwania silnika proxy zaktualizowane.</value></data>
+<data name="Page.Logs" xml:space="preserve"><value>Dzienniki</value></data>
+<data name="Logs.File" xml:space="preserve"><value>Plik: {0}</value></data>
+<data name="Logs.NoDirectory" xml:space="preserve"><value>(Folder dzienników jeszcze nie istnieje.)</value></data>
+<data name="Logs.NoFiles" xml:space="preserve"><value>(Nie znaleziono plików dziennika.)</value></data>
+<data name="Logs.OpenFolder" xml:space="preserve"><value>📁  Otwórz folder</value></data>
+<data name="Logs.Copy" xml:space="preserve"><value>📋  Kopiuj</value></data>
+<data name="Logs.ClearView" xml:space="preserve"><value>🧹  Wyczyść widok</value></data>
+<data name="Logs.Msgs.Loaded" xml:space="preserve"><value>Załadowano {0} wierszy z {1}</value></data>
+<data name="Logs.Msgs.LoadError" xml:space="preserve"><value>Błąd ładowania dzienników: {0}</value></data>
+<data name="Logs.Msgs.ViewCleared" xml:space="preserve"><value>Widok wyczyszczony. Pliki dziennika nie są dotknięte.</value></data>
+<data name="Logs.Msgs.OpenFolderFailed" xml:space="preserve"><value>Nie można otworzyć folderu dzienników: {0}</value></data>
+<data name="Logs.Msgs.Copied" xml:space="preserve"><value>Zawartość dziennika skopiowana do schowka.</value></data>
+<data name="Logs.Msgs.CopyFailed" xml:space="preserve"><value>Kopiowanie nie powiodło się: {0}</value></data>
+<data name="Page.Diagnostics" xml:space="preserve"><value>Diagnostyka</value></data>
+<data name="Diag.RunAll" xml:space="preserve"><value>▶  Uruchom wszystkie sprawdzenia</value></data>
+<data name="Diag.Overall" xml:space="preserve"><value>Ogólnie: </value></data>
+<data name="Diag.Running" xml:space="preserve"><value>Uruchamianie diagnostyki...</value></data>
+<data name="Diag.ServiceConnection" xml:space="preserve"><value>Połączenie z usługą</value></data>
+<data name="Diag.ServiceConnectionDesc" xml:space="preserve"><value>Czy aplikacja może połączyć się z usługą Windows przez nazwany potok?</value></data>
+<data name="Diag.Connected" xml:space="preserve"><value>Pomyślnie połączono z usługą.</value></data>
+<data name="Diag.CannotConnect" xml:space="preserve"><value>Nie można się połączyć. Czy usługa PrintPilotProxy jest uruchomiona?</value></data>
+<data name="Diag.StartServiceHint" xml:space="preserve"><value>Uruchom usługę: sc start PrintPilotProxy</value></data>
+<data name="Diag.ConfigValid" xml:space="preserve"><value>Konfiguracja prawidłowa</value></data>
+<data name="Diag.ConfigValidDesc" xml:space="preserve"><value>Czy plik konfiguracyjny proxy jest prawidłowy?</value></data>
+<data name="Diag.CouldNotLoadConfig" xml:space="preserve"><value>Nie można załadować konfiguracji.</value></data>
+<data name="Diag.EnsureServiceRunning" xml:space="preserve"><value>Upewnij się, że usługa jest uruchomiona.</value></data>
+<data name="Diag.ConfigValidOk" xml:space="preserve"><value>Konfiguracja jest prawidłowa.</value></data>
+<data name="Diag.ConfigErrors" xml:space="preserve"><value>{0} błędy(ów): {1}</value></data>
+<data name="Diag.FixConfigErrors" xml:space="preserve"><value>Napraw błędy konfiguracji.</value></data>
+<data name="Diag.ProxyEngineState" xml:space="preserve"><value>Stan silnika proxy</value></data>
+<data name="Diag.ProxyEngineStateDesc" xml:space="preserve"><value>Czy silnik proxy jest uruchomiony?</value></data>
+<data name="Diag.ServiceNotReachable" xml:space="preserve"><value>Usługa niedostępna.</value></data>
+<data name="Diag.StartService" xml:space="preserve"><value>Uruchom usługę.</value></data>
+<data name="Diag.RunningOn" xml:space="preserve"><value>Działa na {0}.</value></data>
+<data name="Diag.StateIs" xml:space="preserve"><value>Stan: {0}.</value></data>
+<data name="Diag.UseServicePage" xml:space="preserve"><value>Użyj strony Usługa, aby uruchomić proxy.</value></data>
+<data name="Diag.ConfigFileDisk" xml:space="preserve"><value>Plik konfiguracyjny na dysku</value></data>
+<data name="Diag.ConfigFileDiskDesc" xml:space="preserve"><value>Czy plik konfiguracyjny istnieje?</value></data>
+<data name="Diag.FoundPath" xml:space="preserve"><value>Znaleziono: {0}</value></data>
+<data name="Diag.NotFoundPath" xml:space="preserve"><value>Nie znaleziono: {0}</value></data>
+<data name="Diag.RunInstaller" xml:space="preserve"><value>Uruchom instalator lub uruchom usługę raz, aby utworzyć wartości domyślne.</value></data>
+<data name="Diag.LogDirWritable" xml:space="preserve"><value>Folder dzienników zapisywalny</value></data>
+<data name="Diag.LogDirWritableDesc" xml:space="preserve"><value>Czy folder dzienników jest zapisywalny?</value></data>
+<data name="Diag.LogDirMissing" xml:space="preserve"><value>Brakujące: {0}</value></data>
+<data name="Diag.StartServiceCreatesDirs" xml:space="preserve"><value>Uruchom usługę, aby utworzyć wymagane foldery.</value></data>
+<data name="Diag.LogDirWritableOk" xml:space="preserve"><value>Zapisywalny: {0}</value></data>
+<data name="Diag.LogDirNotWritable" xml:space="preserve"><value>Folder dzienników nie jest zapisywalny.</value></data>
+<data name="Diag.CheckPermissions" xml:space="preserve"><value>Sprawdź uprawnienia w folderze ProgramData PrintPilotProxy.</value></data>
+<data name="Diag.PortAvailability" xml:space="preserve"><value>Dostępność portu proxy</value></data>
+<data name="Diag.PortAvailabilityDesc" xml:space="preserve"><value>Czy port proxy jest dostępny (lub zajęty przez działające proxy)?</value></data>
+<data name="Diag.CouldNotLoadConfigShort" xml:space="preserve"><value>Nie można załadować konfiguracji.</value></data>
+<data name="Diag.PortBound" xml:space="preserve"><value>Port {0} zajęty przez działające proxy.</value></data>
+<data name="Diag.PortAvailable" xml:space="preserve"><value>Port {0} jest dostępny.</value></data>
+<data name="Diag.PortInUse" xml:space="preserve"><value>Port {0} jest używany przez inny proces.</value></data>
+<data name="Diag.ChangePortHint" xml:space="preserve"><value>Zmień port proxy w Ustawieniach sieci lub zatrzymaj kolidującą aplikację.</value></data>
+<data name="Diag.NetworkAdapters" xml:space="preserve"><value>Adaptery sieciowe</value></data>
+<data name="Diag.NetworkAdaptersDesc" xml:space="preserve"><value>Czy dostępne są prywatne adaptery sieciowe?</value></data>
+<data name="Diag.AdaptersDetected" xml:space="preserve"><value>Wykryto {0} adapter(ów).</value></data>
+<data name="Diag.NoAdapters" xml:space="preserve"><value>Nie znaleziono adapterów sieciowych.</value></data>
+<data name="Diag.CheckNetworkConfig" xml:space="preserve"><value>Sprawdź konfigurację sieci.</value></data>
+<data name="Diag.FirewallRule" xml:space="preserve"><value>Reguła zapory</value></data>
+<data name="Diag.FirewallRuleDesc" xml:space="preserve"><value>Czy reguła zapory PrintPilotProxy istnieje?</value></data>
+<data name="Diag.CouldNotQueryFirewall" xml:space="preserve"><value>Nie można zapytać o stan zapory.</value></data>
+<data name="Diag.FirewallRuleExists" xml:space="preserve"><value>Reguła zapory istnieje.</value></data>
+<data name="Diag.FirewallRuleMissing" xml:space="preserve"><value>Reguła zapory brakuje.</value></data>
+<data name="Diag.CreateRuleHint" xml:space="preserve"><value>Przejdź do strony Zapora sieciowa i kliknij &apos;Utwórz / zaktualizuj regułę&apos;.</value></data>
+<data name="Diag.IpcPipe" xml:space="preserve"><value>Nazwany potok IPC</value></data>
+<data name="Diag.IpcPipeDesc" xml:space="preserve"><value>Czy serwer nazwanego potoku odpowiada?</value></data>
+<data name="Diag.IpcResponding" xml:space="preserve"><value>Nazwany potok IPC odpowiada.</value></data>
+<data name="Diag.IpcNotResponding" xml:space="preserve"><value>IPC nie odpowiada.</value></data>
+<data name="Diag.RestartService" xml:space="preserve"><value>Uruchom ponownie usługę PrintPilotProxy.</value></data>
+<data name="Diag.AllPassed" xml:space="preserve"><value>Wszystkie {0} sprawdzenia przeszły.</value></data>
+<data name="Diag.PassedFailed" xml:space="preserve"><value>{0} przeszło, {1} nie przeszło.</value></data>
+<data name="Diag.RunError" xml:space="preserve"><value>Błąd diagnostyki: {0}</value></data>
+<data name="Diag.Exception" xml:space="preserve"><value>Wyjątek: {0}</value></data>
+<data name="Diag.CheckLogs" xml:space="preserve"><value>Sprawdź dzienniki aplikacji, aby uzyskać szczegóły.</value></data>
+<data name="Page.Language" xml:space="preserve"><value>Język</value></data>
+<data name="Lang.Title" xml:space="preserve"><value>Język interfejsu</value></data>
+<data name="Lang.Description" xml:space="preserve"><value>Wybierz język interfejsu PrintPilotProxy. Zmiany są natychmiastowe i zapisywane z konfiguracją.</value></data>
+<data name="Lang.SystemDefault" xml:space="preserve"><value>Domyślny systemowy  (śledź Windows)</value></data>
+<data name="Lang.Applied" xml:space="preserve"><value>Język zmieniony pomyślnie.</value></data>
+<data name="Lang.ApplyFailed" xml:space="preserve"><value>Zmiana języka nie powiodła się: {0}</value></data>
+<data name="Lang.LoadFailed" xml:space="preserve"><value>Nie można załadować ustawień języka z usługi.</value></data>
+<data name="Page.Security" xml:space="preserve"><value>Bezpieczeństwo</value></data>
+<data name="Sec.Title" xml:space="preserve"><value>Audyt bezpieczeństwa</value></data>
+<data name="Sec.Description" xml:space="preserve"><value>Automatyczny przegląd konfiguracji proxy i powierzchni nasłuchiwania, aby pomóc utrzymać sieć drukowania w bezpieczeństwie.</value></data>
+<data name="Sec.Overall" xml:space="preserve"><value>Ogólnie: {0}</value></data>
+<data name="Sec.RerunAudit" xml:space="preserve"><value>⇄  Uruchom audyt</value></data>
+<data name="Sec.Level.Secure" xml:space="preserve"><value>Bezpieczny</value></data>
+<data name="Sec.Level.Info" xml:space="preserve"><value>Informacja</value></data>
+<data name="Sec.Level.Warning" xml:space="preserve"><value>Ostrzeżenie</value></data>
+<data name="Sec.Level.Critical" xml:space="preserve"><value>Krytyczny</value></data>
+<data name="Sec.Msgs.AuditFailed" xml:space="preserve"><value>Nie można pobrać audytu bezpieczeństwa z usługi.</value></data>
+<data name="Sec.Check.Sec001.Name" xml:space="preserve"><value>Dostęp publiczny ograniczony</value></data>
+<data name="Sec.Check.Sec001.Desc" xml:space="preserve"><value>Proxy nie powinno nasłuchiwać na wszystkich interfejsach, chyba że jest to wymagane.</value></data>
+<data name="Sec.Check.Sec001.MsgPass" xml:space="preserve"><value>Proxy jest powiązane z określonym interfejsem.</value></data>
+<data name="Sec.Check.Sec001.MsgFail" xml:space="preserve"><value>Proxy nasłuchuje na wszystkich interfejsach (0.0.0.0). Powiąż je z określonym adresem IP.</value></data>
+<data name="Sec.Check.Sec001.Fix" xml:space="preserve"><value>Ustaw adres nasłuchiwania na adres IP określonego interfejsu sieciowego.</value></data>
+<data name="Sec.Check.Sec002.Name" xml:space="preserve"><value>Dostęp klientów ograniczony</value></data>
+<data name="Sec.Check.Sec002.Desc" xml:space="preserve"><value>Dostęp powinien być ograniczony do określonych klientów.</value></data>
+<data name="Sec.Check.Sec002.MsgPass" xml:space="preserve"><value>Skonfigurowano {0} dozwolonego klienta(ów).</value></data>
+<data name="Sec.Check.Sec002.MsgFail" xml:space="preserve"><value>Dostęp klientów jest ustawiony na &apos;zezwalaj wszystkim&apos; — każde urządzenie w sieci może używać tego proxy.</value></data>
+<data name="Sec.Check.Sec002.MsgEmpty" xml:space="preserve"><value>Brak skonfigurowanych dozwolonych klientów. Proxy odrzuci wszystkie połączenia.</value></data>
+<data name="Sec.Check.Sec002.Fix" xml:space="preserve"><value>Skonfiguruj określonych dozwolonych klientów.</value></data>
+<data name="Sec.Check.Sec002.FixEmpty" xml:space="preserve"><value>Dodaj co najmniej jednego dozwolonego klienta.</value></data>
+<data name="Sec.Check.Sec003.Name" xml:space="preserve"><value>Przechwytywanie HTTPS wyłączone</value></data>
+<data name="Sec.Check.Sec003.Desc" xml:space="preserve"><value>Ruch HTTPS jest tunelowany bez inspekcji, zachowując szyfrowanie end-to-end.</value></data>
+<data name="Sec.Check.Sec003.MsgPass" xml:space="preserve"><value>Przechwytywanie HTTPS nie jest zaimplementowane; ruch HTTPS jest przekazywany przez tunel CONNECT.</value></data>
+<data name="Sec.Check.Sec004.Name" xml:space="preserve"><value>Wyrównanie zapory</value></data>
+<data name="Sec.Check.Sec004.Desc" xml:space="preserve"><value>Zapora powinna ograniczać dostęp do portu proxy.</value></data>
+<data name="Sec.Check.Sec004.MsgPass" xml:space="preserve"><value>Proxy jest powiązane z określonym interfejsem.</value></data>
+<data name="Sec.Check.Sec004.MsgFail" xml:space="preserve"><value>Rozważ ograniczenie dostępu zapory Windows do portu proxy.</value></data>
+<data name="Sec.Check.Sec004.Fix" xml:space="preserve"><value>Skonfiguruj regułę zapory Windows, która ogranicza dostęp do adresów IP dozwolonych klientów.</value></data>
+<data name="Sec.Check.Sec005.Name" xml:space="preserve"><value>Porty docelowe ograniczone</value></data>
+<data name="Sec.Check.Sec005.Desc" xml:space="preserve"><value>Tylko określone porty docelowe powinny być dozwolone.</value></data>
+<data name="Sec.Check.Sec005.MsgPass" xml:space="preserve"><value>Porty docelowe ograniczone do: {0}</value></data>
+<data name="Sec.Check.Sec005.MsgFail" xml:space="preserve"><value>Ograniczenia portów docelowych są wyłączone; każdy port docelowy jest dozwolony.</value></data>
+<data name="Sec.Check.Sec005.Fix" xml:space="preserve"><value>Włącz ograniczenia portów docelowych w ustawieniach bezpieczeństwa.</value></data>
+<data name="Sec.Check.Sec006.Name" xml:space="preserve"><value>Brak szerokich reguł podsieci</value></data>
+<data name="Sec.Check.Sec006.Desc" xml:space="preserve"><value>Wpisy dozwolonych klientów nie powinny być zbyt szerokie.</value></data>
+<data name="Sec.Check.Sec006.MsgPass" xml:space="preserve"><value>Brak skonfigurowanych zbyt szerokich podsieci.</value></data>
+<data name="Sec.Check.Sec006.MsgFailAllowAll" xml:space="preserve"><value>Tryb &apos;zezwalaj wszystkim&apos; jest włączony.</value></data>
+<data name="Sec.Check.Sec006.MsgFailBroad" xml:space="preserve"><value>Wykryto {0} szerokich podsieci: {1}</value></data>
+<data name="Sec.Check.Sec006.FixAllowAll" xml:space="preserve"><value>Przełącz na tryb listy dozwolonych.</value></data>
+<data name="Sec.Check.Sec006.FixBroad" xml:space="preserve"><value>Zawęź zakresy CIDR klientów, aby zmniejszyć powierzchnię ataku.</value></data>
+<data name="Sec.Check.Sec007.Name" xml:space="preserve"><value>Konfiguracja prawidłowa</value></data>
+<data name="Sec.Check.Sec007.Desc" xml:space="preserve"><value>Konfiguracja musi przejść wszystkie sprawdzenia walidacji.</value></data>
+<data name="Sec.Check.Sec007.MsgPass" xml:space="preserve"><value>Konfiguracja jest prawidłowa.</value></data>
+<data name="Sec.Check.Sec007.MsgFail" xml:space="preserve"><value>{0} błędów(ów) konfiguracji: {1}</value></data>
+<data name="Sec.Check.Sec007.Fix" xml:space="preserve"><value>Napraw powyższe błędy konfiguracji.</value></data>
+<data name="Sec.Check.Sec008.Name" xml:space="preserve"><value>Hosty docelowe ograniczone</value></data>
+<data name="Sec.Check.Sec008.Desc" xml:space="preserve"><value>Opcjonalnie przez serwer proxy powinny być osiągalne tylko określone hosty docelowe.</value></data>
+<data name="Sec.Check.Sec008.MsgPass" xml:space="preserve"><value>Miejsca docelowe są ograniczone do {0} dozwolonych wpisów hostów.</value></data>
+<data name="Sec.Check.Sec008.MsgOff" xml:space="preserve"><value>Hosty docelowe nie są ograniczone: dozwolony klient może połączyć się z dowolnym hostem, także wewnętrznym, na dozwolonym porcie.</value></data>
+<data name="Sec.Check.Sec008.FixOff" xml:space="preserve"><value>Opcjonalnie: wpisz dozwolone miejsca docelowe w config.json (security.allowedDestinationHosts), ustaw security.destinationHostRestrictionsEnabled na true i uruchom ponownie serwer proxy.</value></data>
+
+  <data name="Net.SecurityAndAccess" xml:space="preserve"><value>Bezpieczeństwo i dostęp</value></data>
+  <data name="Net.SecurityAndAccessDesc" xml:space="preserve"><value>Skonfiguruj reguły dostępu klientów i ograniczenia portów docelowych.</value></data>
+  <data name="Net.AccessMode" xml:space="preserve"><value>Tryb dostępu</value></data>
+  <data name="Net.ClientAccessAllowAll" xml:space="preserve"><value>Zezwalaj wszystkim klientom (AllowAll)</value></data>
+  <data name="Net.ClientAccessAllowList" xml:space="preserve"><value>Tylko dozwoleni (AllowList)</value></data>
+  <data name="Net.DestinationPortRestrictions" xml:space="preserve"><value>Ograniczenia portów docelowych</value></data>
+  <data name="Net.AllowAllDestinationPorts" xml:space="preserve"><value>Zezwalaj na wszystkie porty docelowe (Niezalecane)</value></data>
+  <data name="Net.AllowedPortsWithHint" xml:space="preserve"><value>Dozwolone porty (oddzielone przecinkami)</value></data>
+  <data name="Cli.ColEnabled" xml:space="preserve"><value>Włączone</value></data>
+  <data name="Cli.ColName" xml:space="preserve"><value>Nazwa</value></data>
+  <data name="Cli.ColIpOrCidr" xml:space="preserve"><value>IP / CIDR</value></data>
+  <data name="Cli.ColDescription" xml:space="preserve"><value>Opis</value></data>
+  <data name="Dash.ColTime" xml:space="preserve"><value>Czas</value></data>
+  <data name="Dash.ColClientIp" xml:space="preserve"><value>IP klienta</value></data>
+  <data name="Dash.ColMethod" xml:space="preserve"><value>Metoda</value></data>
+  <data name="Dash.ColDestination" xml:space="preserve"><value>Cel</value></data>
+  <data name="Dash.ColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="Diag.OverallDesc" xml:space="preserve"><value>Gotowość diagnostyczna i kontrole łączności</value></data>
+  <data name="Logs.ClientAccessLogs" xml:space="preserve"><value>Dzienniki połączeń klientów</value></data>
+  <data name="Logs.ServiceSystemLogs" xml:space="preserve"><value>Dzienniki systemowe usługi</value></data>
+  <data name="Logs.ClientTraffic" xml:space="preserve"><value>Ruch klientów</value></data>
+  <data name="Logs.LiveView" xml:space="preserve"><value>Widok na żywo</value></data>
+  <data name="Logs.ServiceOutput" xml:space="preserve"><value>Dane wyjściowe usługi</value></data>
+  <data name="Logs.Streaming" xml:space="preserve"><value>Strumieniowanie</value></data>
+  <data name="Logs.ColTime" xml:space="preserve"><value>Czas</value></data>
+  <data name="Logs.ColClientIp" xml:space="preserve"><value>IP klienta</value></data>
+  <data name="Logs.ColMethod" xml:space="preserve"><value>Metoda</value></data>
+  <data name="Logs.ColDestination" xml:space="preserve"><value>Adres docelowy</value></data>
+  <data name="Logs.ColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="Svc.WindowsServiceControl" xml:space="preserve"><value>Sterowanie usługą Windows</value></data>
+  <data name="Svc.RequiresAdmin" xml:space="preserve"><value>Wymaga uprawnień administratora</value></data>
+  <data name="Svc.ProxyEngineControl" xml:space="preserve"><value>Sterowanie silnikiem proxy</value></data>
+  <data name="Svc.StartEngine" xml:space="preserve"><value>▶  Uruchom silnik</value></data>
+  <data name="Svc.StopEngine" xml:space="preserve"><value>⏹  Zatrzymaj silnik</value></data>
+  <data name="Svc.RestartEngine" xml:space="preserve"><value>↺  Uruchom ponownie silnik</value></data>
+  <data name="Svc.NoteLabel" xml:space="preserve"><value>Uwaga:</value></data>
+  <data name="Svc.NoteText" xml:space="preserve"><value>Te elementy sterujące zarządzają rzeczywistą usługą Windows. Silnik proxy działa nadal po zamknięciu tego okna.</value></data>
+  <data name="Svc.Msgs.EngineStarted" xml:space="preserve"><value>Silnik proxy został uruchomiony.</value></data>
+  <data name="Svc.Msgs.EngineStopped" xml:space="preserve"><value>Silnik proxy został zatrzymany.</value></data>
+  <data name="Svc.Msgs.EngineRestarted" xml:space="preserve"><value>Silnik proxy został ponownie uruchomiony.</value></data>
+  <data name="Svc.Msgs.CommandFailed" xml:space="preserve"><value>Wykonanie polecenia nie powiodło się.</value></data>
+  <data name="Nav.About" xml:space="preserve"><value>Informacje</value></data>
+  <data name="Page.About" xml:space="preserve"><value>Informacje</value></data>
+  <data name="About.SystemInfo" xml:space="preserve"><value>System i środowisko</value></data>
+  <data name="About.Version" xml:space="preserve"><value>Wersja</value></data>
+  <data name="About.Runtime" xml:space="preserve"><value>Środowisko uruchomieniowe</value></data>
+  <data name="About.Platform" xml:space="preserve"><value>System operacyjny</value></data>
+  <data name="About.Architecture" xml:space="preserve"><value>Architektura</value></data>
+  <data name="About.InstallLocation" xml:space="preserve"><value>Katalog instalacji</value></data>
+  <data name="About.Links" xml:space="preserve"><value>Narzędzia i pamięć</value></data>
+  <data name="About.CopySysInfo" xml:space="preserve"><value>Kopiuj informacje o systemie</value></data>
+  <data name="About.CopySysInfoDesc" xml:space="preserve"><value>Kopiuj do schowka szczegóły sprzętu, środowiska uruchomieniowego i systemu</value></data>
+  <data name="About.OpenLogs" xml:space="preserve"><value>Otwórz folder dzienników</value></data>
+  <data name="About.OpenLogsDesc" xml:space="preserve"><value>Wyświetl dzienniki dostępu proxy i pliki diagnostyczne usługi</value></data>
+  <data name="About.OpenConfig" xml:space="preserve"><value>Otwórz folder danych</value></data>
+  <data name="About.OpenConfigDesc" xml:space="preserve"><value>Wyświetl konfigurację programu i pliki stanu</value></data>
+  <data name="About.KeyFeatures" xml:space="preserve"><value>Kluczowe funkcje</value></data>
+  <data name="About.Feature2.Title" xml:space="preserve"><value>Kontrola dostępu i ACL</value></data>
+  <data name="About.Feature3.Title" xml:space="preserve"><value>Niezawodna usługa Windows</value></data>
+  <data name="About.Feature4.Title" xml:space="preserve"><value>Diagnostyka i audyt</value></data>
+  <data name="About.SysInfoCopied" xml:space="preserve"><value>Informacje o systemie skopiowano do schowka!</value></data>
+  <data name="About.Subtitle" xml:space="preserve"><value>Bezpieczny serwer proxy przekazujący dla klientów PrintPilot w sieciach z ograniczeniami.</value></data>
+  <data name="About.Description" xml:space="preserve"><value>PrintPilotProxy umożliwia klientom PrintPilot w sieciach z ograniczeniami, takich jak szpitale, banki i firmowe intranety, łączenie się z usługami zewnętrznymi przez kontrolowany tunel HTTP CONNECT. Dostęp jest domyślnie zabroniony: akceptowane są tylko dozwolone adresy IP klientów i porty docelowe, z opcjonalnym uwierzytelnianiem HMAC. Zaszyfrowany ruch jest przekazywany bez odszyfrowywania.</value></data>
+  <data name="About.Feature1.Title" xml:space="preserve"><value>Szyfrowane tunelowanie</value></data>
+  <data name="About.Feature1.Desc" xml:space="preserve"><value>Tunele HTTP CONNECT przenoszą ruch klientów od końca do końca; ruch TLS nigdy nie jest odszyfrowywany ani analizowany.</value></data>
+  <data name="About.Feature2.Desc" xml:space="preserve"><value>Lista dozwolonych klientów IP/CIDR z domyślnym blokowaniem, ograniczenia portów docelowych i opcjonalne uwierzytelnianie HMAC.</value></data>
+  <data name="About.Feature3.Desc" xml:space="preserve"><value>Działa w tle jako usługa Windows, ponownie uruchamia proxy po awarii i natychmiast stosuje zmiany konfiguracji.</value></data>
+  <data name="About.Feature4.Desc" xml:space="preserve"><value>Wbudowany audyt bezpieczeństwa, monitorowanie ruchu na żywo i ustrukturyzowane dzienniki diagnostyczne.</value></data>
+  <data name="About.Copyright" xml:space="preserve"><value>Copyright © 2026 balacam. Rozpowszechniane na licencji MIT.</value></data>
+  <data name="Eyebrow.Application" xml:space="preserve"><value>APLIKACJA</value></data>
+  <data name="Eyebrow.AccessControl" xml:space="preserve"><value>KONTROLA DOSTĘPU</value></data>
+  <data name="Eyebrow.Overview" xml:space="preserve"><value>PRZEGLĄD</value></data>
+  <data name="Eyebrow.SystemHealth" xml:space="preserve"><value>STAN SYSTEMU</value></data>
+  <data name="Eyebrow.NetworkSecurity" xml:space="preserve"><value>BEZPIECZEŃSTWO SIECI</value></data>
+  <data name="Eyebrow.Preferences" xml:space="preserve"><value>PREFERENCJE</value></data>
+  <data name="Eyebrow.Observability" xml:space="preserve"><value>MONITOROWANIE</value></data>
+  <data name="Eyebrow.ControlCenter" xml:space="preserve"><value>CENTRUM STEROWANIA</value></data>
+  <data name="Eyebrow.Operations" xml:space="preserve"><value>OPERACJE</value></data>
+  <data name="Eyebrow.Configuration" xml:space="preserve"><value>KONFIGURACJA</value></data>
+  <data name="Eyebrow.SecurityPosture" xml:space="preserve"><value>STAN BEZPIECZEŃSTWA</value></data>
+  <data name="About.ProductionReady" xml:space="preserve"><value>GOTOWE DO PRODUKCJI</value></data>
+  <data name="MainWindow.Subtitle" xml:space="preserve"><value>Konsola zarządzania</value></data>
+  <data name="Cli.NamePlaceholder" xml:space="preserve"><value>np. PrintPilot-PC-01</value></data>
+  <data name="Cli.IpPlaceholder" xml:space="preserve"><value>192.168.1.0/24 lub 10.0.0.5</value></data>
+  <data name="Cli.DescriptionPlaceholder" xml:space="preserve"><value>np. Stanowisko księgowości</value></data>
+  <data name="Net.InternetConnection" xml:space="preserve"><value>Połączenie z internetem</value></data>
+  <data name="Net.InternetConnectionDesc" xml:space="preserve"><value>Skonfiguruj sposób łączenia się proxy z internetem.</value></data>
+  <data name="Net.TestConnection" xml:space="preserve"><value>Testuj połączenie</value></data>
+  <data name="Net.ConnectionMode" xml:space="preserve"><value>Tryb połączenia</value></data>
+  <data name="Net.UpstreamDirect" xml:space="preserve"><value>Połączenie bezpośrednie</value></data>
+  <data name="Net.UpstreamManual" xml:space="preserve"><value>Ręczny serwer proxy</value></data>
+  <data name="Net.UpstreamHost" xml:space="preserve"><value>Host nadrzędnego serwera proxy</value></data>
+  <data name="Net.UpstreamPort" xml:space="preserve"><value>Port</value></data>
+  <data name="Net.UpstreamUsername" xml:space="preserve"><value>Nazwa użytkownika (opcjonalnie)</value></data>
+  <data name="Net.UpstreamPassword" xml:space="preserve"><value>Hasło</value></data>
+  <data name="Net.UpstreamPasswordHint" xml:space="preserve"><value>Pozostaw puste, aby zachować zapisane hasło.</value></data>
+  <data name="Net.Msgs.PasswordProtectFailed" xml:space="preserve"><value>Nie udało się zaszyfrować hasła, dlatego nie zastosowano żadnych zmian: {0}</value></data>
+  <data name="Net.Msgs.TestRunning" xml:space="preserve"><value>Testowanie połączenia z internetem...</value></data>
+  <data name="Net.Msgs.TestConnectedDirect" xml:space="preserve"><value>Połączenie udane: internet jest dostępny bezpośrednio.</value></data>
+  <data name="Net.Msgs.TestConnectedViaUpstream" xml:space="preserve"><value>Połączenie udane: internet jest dostępny przez nadrzędny serwer proxy.</value></data>
+  <data name="Net.Msgs.TestFailed" xml:space="preserve"><value>Połączenie nieudane: {0}</value></data>
+  <data name="Net.Msgs.TestNoResult" xml:space="preserve"><value>Nie udało się uruchomić testu internetu.</value></data>
+  <data name="Net.Msgs.TestError" xml:space="preserve"><value>Błąd podczas testu: {0}</value></data>
+  <data name="Net.Test.DNSFailure" xml:space="preserve"><value>Rozpoznawanie nazw DNS nie powiodło się.</value></data>
+  <data name="Net.Test.TargetUnreachable" xml:space="preserve"><value>Adres testowy jest nieosiągalny.</value></data>
+  <data name="Net.Test.Timeout" xml:space="preserve"><value>Upłynął limit czasu połączenia.</value></data>
+  <data name="Net.Test.UnknownFailure" xml:space="preserve"><value>Wystąpił nieznany błąd.</value></data>
+  <data name="Net.Test.UpstreamUnavailable" xml:space="preserve"><value>Nadrzędny serwer proxy jest nieosiągalny.</value></data>
+  <data name="Net.Test.UpstreamAuthenticationFailed" xml:space="preserve"><value>Nadrzędny serwer proxy odrzucił nazwę użytkownika lub hasło.</value></data>
+  <data name="Page.ProxySettings" xml:space="preserve"><value>Ustawienia proxy</value></data>
+  <data name="ProxySettings.Moved" xml:space="preserve"><value>Ta strona została przeniesiona do Ustawień sieci.</value></data>
+  <data name="Desktop.Connecting" xml:space="preserve"><value>Łączenie z usługą…</value></data>
+  <data name="Desktop.ToggleEnabled" xml:space="preserve"><value>Włącz / wyłącz zaznaczone</value></data>
+  <data name="Desktop.LogLevel" xml:space="preserve"><value>Poziom</value></data>
+  <data name="Desktop.LogMessage" xml:space="preserve"><value>Komunikat</value></data>
+  <data name="Common.Continue" xml:space="preserve"><value>Kontynuuj</value></data>
+  <data name="Common.Cancel" xml:space="preserve"><value>Anuluj</value></data>
+  <data name="Conn.NotRunning" xml:space="preserve"><value>Usługa niedostępna</value></data>
+  <data name="Conn.NotRunningText" xml:space="preserve"><value>Sprawdź stan na stronie Usługa.</value></data>
+  <data name="Conn.PermissionDenied" xml:space="preserve"><value>Odmowa dostępu do zarządzania</value></data>
+  <data name="Conn.PermissionDeniedText" xml:space="preserve"><value>Sprawdź uprawnienia tego konta do lokalnego kanału zarządzania.</value></data>
+  <data name="Conn.ConfigError" xml:space="preserve"><value>Błąd konfiguracji</value></data>
+  <data name="Conn.ConfigErrorText" xml:space="preserve"><value>Serwer proxy jest zatrzymany. {0}</value></data>
+  <data name="Conn.Retrying" xml:space="preserve"><value>Próba uruchomienia proxy zostanie ponowiona</value></data>
+  <data name="Conn.RetryingText" xml:space="preserve"><value>Nieudane próby: {0}. {1} Następna próba: {2}.</value></data>
+  <data name="Conn.NextAttemptSoon" xml:space="preserve"><value>wkrótce</value></data>
+  <data name="Net.Confirm.PortTitle" xml:space="preserve"><value>Zmienić port nasłuchu?</value></data>
+  <data name="Net.Confirm.PortText" xml:space="preserve"><value>Klienci skonfigurowani dla TCP {0} będą musieli używać TCP {1}.</value></data>
+  <data name="Net.Msgs.PortChangeCancelled" xml:space="preserve"><value>Anulowano zmianę portu.</value></data>
+  <data name="Fw.NotManagedBadge" xml:space="preserve"><value>Ręczna konfiguracja zapory</value></data>
+  <data name="Fw.NotManagedText" xml:space="preserve"><value>Zezwól w zaporze systemowej na TCP {0} i UDP {1} z sieci klientów.</value></data>
+  <data name="Fw.CopyCommands" xml:space="preserve"><value>Kopiuj polecenia</value></data>
+  <data name="Fw.Msgs.CommandsCopied" xml:space="preserve"><value>Skopiowano polecenia zapory.</value></data>
+  <data name="Sec.Hosts.Title" xml:space="preserve"><value>Lista dozwolonych hostów docelowych</value></data>
+  <data name="Sec.Hosts.Enable" xml:space="preserve"><value>Ogranicz hosty docelowe</value></data>
+  <data name="Sec.Hosts.Hint" xml:space="preserve"><value>Sprawdza żądany host. Wprowadź nazwę, domenę z symbolem wieloznacznym, adres IP lub zakres CIDR.</value></data>
+  <data name="Sec.Hosts.Entry" xml:space="preserve"><value>Host lub sieć</value></data>
+  <data name="Sec.Hosts.Msgs.EmptyList" xml:space="preserve"><value>Dodaj co najmniej jeden cel przed włączeniem listy.</value></data>
+  <data name="Sec.Hosts.Msgs.Invalid" xml:space="preserve"><value>Nieprawidłowy cel {0}. {1}</value></data>
+  <data name="Sec.Hosts.Msgs.Duplicate" xml:space="preserve"><value>{0} jest już na liście.</value></data>
+  <data name="Sec.Hosts.Msgs.Saved" xml:space="preserve"><value>Zapisano listę celów.</value></data>
+  <data name="Diag.LogDirReadable.Unix" xml:space="preserve"><value>Dzienniki usługi dostępne</value></data>
+  <data name="Diag.LogDirReadableDesc.Unix" xml:space="preserve"><value>Czy to konto może czytać katalog dzienników usługi?</value></data>
+  <data name="Diag.LogDirNotReadable.Unix" xml:space="preserve"><value>Nie można odczytać katalogu dzienników usługi.</value></data>
+  <data name="Svc.WindowsServiceControl.Unix" xml:space="preserve"><value>Zarządzanie usługą</value></data>
+  <data name="Diag.ServiceConnectionDesc.Desktop" xml:space="preserve"><value>Czy usługa odpowiada tej aplikacji?</value></data>
+  <data name="Diag.IpcPipe.Unix" xml:space="preserve"><value>Gniazdo Unix do zarządzania</value></data>
+  <data name="Diag.IpcPipeDesc.Unix" xml:space="preserve"><value>Czy gniazdo Unix przyjmuje połączenia?</value></data>
+  <data name="Diag.FirewallNotManaged" xml:space="preserve"><value>Regułami zapory zarządza system operacyjny.</value></data>
+  <data name="Net.Msgs.Applied.Desktop" xml:space="preserve"><value>Zapisano konfigurację.</value></data>
+  <data name="Svc.Msgs.Started.Unix" xml:space="preserve"><value>Uruchomiono usługę.</value></data>
+  <data name="Svc.Msgs.Stopped.Unix" xml:space="preserve"><value>Zatrzymano usługę.</value></data>
+  <data name="Svc.Msgs.Restarted.Unix" xml:space="preserve"><value>Uruchomiono ponownie usługę.</value></data>
+  <data name="Diag.CheckPermissions.Unix" xml:space="preserve"><value>Sprawdź uprawnienia tego konta do lokalnego kanału zarządzania.</value></data>
+  <data name="Diag.IpcResponding.Unix" xml:space="preserve"><value>Pomyślnie połączono z usługą.</value></data>
+  <data name="Svc.Msgs.ServiceRequired.Unix" xml:space="preserve"><value>Upewnij się, że usługa jest uruchomiona.</value></data>
+  <data name="Net.ModeAllInterfaces" xml:space="preserve"><value>Wszystkie interfejsy</value></data>
+</root>

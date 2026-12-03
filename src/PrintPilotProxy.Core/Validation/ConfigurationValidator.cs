@@ -158,6 +158,22 @@ public static class ConfigurationValidator
                 }
             }
         }
+
+        // Host entries are checked even while the restriction is off, so a list prepared in advance cannot hold an
+        // entry that would silently never match once it is switched on.
+        var hosts = security.AllowedDestinationHosts ?? new List<string>();
+        if (security.DestinationHostRestrictionsEnabled && hosts.Count == 0)
+        {
+            errors.Add("Destination host restrictions are enabled but no hosts are configured.");
+        }
+
+        foreach (var host in hosts)
+        {
+            if (!DestinationHostRule.TryCreate(host, out _, out var reason))
+            {
+                errors.Add($"Allowed destination host entry is not valid: {reason}.");
+            }
+        }
     }
 
     private static void ValidateLogging(LoggingSettings logging, List<string> errors)
@@ -227,6 +243,11 @@ public static class ConfigurationValidator
         if (!config.Security.DestinationPortRestrictionsEnabled)
         {
             warnings.Add("Destination port restrictions are disabled. The proxy will forward traffic to any port.");
+        }
+
+        if (!config.Security.DestinationHostRestrictionsEnabled)
+        {
+            warnings.Add("Destination host restrictions are off. An allowed client can reach any host, including internal ones, on an allowed port.");
         }
 
         return warnings;

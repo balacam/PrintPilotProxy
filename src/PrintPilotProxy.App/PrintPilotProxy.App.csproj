@@ -21,14 +21,18 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
     <PackageReference Include="Serilog.Extensions.Hosting" Version="10.0.0" />
-    <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.14" />
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\PrintPilotProxy.App.Core\PrintPilotProxy.App.Core.csproj" />
     <ProjectReference Include="..\PrintPilotProxy.Core\PrintPilotProxy.Core.csproj" />
     <ProjectReference Include="..\PrintPilotProxy.Proxy\PrintPilotProxy.Proxy.csproj" />
     <ProjectReference Include="..\PrintPilotProxy.Infrastructure\PrintPilotProxy.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PrintPilotProxy.App.Tests" />
   </ItemGroup>
 
 </Project>

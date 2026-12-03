@@ -17,4 +17,4 @@ Using consistent terminology is essential for both human readability and AI / No
 *   **HTTP CONNECT**: The standard HTTP method used to establish a blind, two-way TCP tunnel through the proxy to a destination server. This allows secure TLS traffic to pass through unmodified.
 *   **MITM (Man-In-The-Middle)**: A technique where a proxy decrypts and inspects TLS traffic. PrintPilotProxy explicitly **does not** perform MITM; it provides end-to-end encryption.
 *   **PrintPilot-HMAC**: The zero-touch cryptographic authentication scheme used to verify that connections come from genuine PrintPilot software, preventing abuse by other software on the same allowed IP address.
-*   **Inter-Process Communication (IPC)**: The mechanism (Named Pipes) used for communication between the Management App (running in user space) and the Service Host (running in system space).
+*   **Inter-Process Communication (IPC)**: The mechanism (a named pipe on Windows, a Unix domain socket on Linux/macOS) used for communication between the Management App or CLI (running in user space) and the Service Host (running as LocalSystem or the `printpilotproxy` account).
