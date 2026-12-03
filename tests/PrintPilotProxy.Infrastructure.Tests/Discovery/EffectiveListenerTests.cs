@@ -37,6 +37,16 @@ public class EffectiveListenerTests
     public void ParseEffectiveListeners_WildcardBind_DoesNotRestrictAddresses()
     {
         ProxyDiscoveryService.ParseEffectiveListeners("0.0.0.0:3128").Addresses.Should().BeNull();
+        ProxyDiscoveryService.ParseEffectiveListeners("[::]:3128").Addresses.Should().BeNull();
+        ProxyDiscoveryService.ParseEffectiveListeners("0.0.0.0:3128, [::]:3128").Addresses.Should().BeNull();
+    }
+
+    [Fact]
+    public void ParseEffectiveListeners_ReadsBracketedIpv6AddressesAndPort()
+    {
+        var (addresses, port) = ProxyDiscoveryService.ParseEffectiveListeners("[fd00::10]:3128, [2001:db8::5]:3128");
+        addresses.Should().BeEquivalentTo(new[] { IPAddress.Parse("fd00::10"), IPAddress.Parse("2001:db8::5") });
+        port.Should().Be(3128);
     }
 
     [Fact]

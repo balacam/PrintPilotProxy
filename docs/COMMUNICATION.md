@@ -16,15 +16,15 @@ The core proxy functionality is built on the standard HTTP `CONNECT` mechanism.
   7. Client and External server communicate securely via TLS over the tunnel. Proxy acts as a blind TCP relay.
 
 ## 2. LAN Auto-Discovery (Client -> Proxy)
-PrintPilot clients can automatically discover the proxy on the local network without manual IP configuration.
+PrintPilot clients can automatically discover the proxy on the local network without manual IP configuration, on both IPv4 and IPv6 LANs.
 
-- **Protocol**: UDP Broadcast.
+- **Protocol**: UDP — IPv4 broadcast (`255.255.255.255`) and IPv6 link-local multicast (`ff12::5050:922d`, plus direct unicast when a cross-subnet IPv4 or IPv6 address is configured).
 - **Port**: `37421`.
 - **Flow**:
-  1. Client broadcasts a JSON payload requesting discovery (e.g., `{"Action": "discover", "Service": "PrintPilotProxy"}`).
-  2. The `PrintPilotProxy.Service` listens on UDP `37421`.
-  3. The Service validates the payload.
-  4. The Service responds directly to the client's UDP port with its current active TCP proxy listener endpoint (IP and Port).
+  1. Client sends a JSON payload requesting discovery (`{"service": "PrintPilotProxy", "protocolVersion": 1, "request": "discover"}`) over IPv4 broadcast and IPv6 link-local multicast (`ff12::5050:922d`).
+  2. `PrintPilotProxy.Service` listens on UDP `37421` on both `0.0.0.0` (IPv4) and `[::]` (IPv6, joined to `ff12::5050:922d` across operational IPv6 interfaces).
+  3. The Service validates the payload and applies per-IP rate limiting.
+  4. The Service responds directly to the client's UDP endpoint with its active TCP proxy listener port and the matching IPv4 or IPv6 address for the client's interface/subnet (never leaking a server-local IPv6 `%scopeId`).
 
 ## 3. Inter-Process Communication (App/CLI <-> Service)
 Because the background service runs under a different security context (`LocalSystem` on Windows, the `printpilotproxy` account on Linux/macOS) than the Management App or the command-line tool, they communicate via Inter-Process Communication (IPC).
@@ -51,8 +51,8 @@ Because the background service runs under a different security context (`LocalSy
 
 To route PrintPilot traffic through PrintPilotProxy, configure the proxy settings within your PrintPilot client:
 
-1. **Auto-Discovery**: PrintPilot clients can automatically discover PrintPilotProxy on the local network using UDP broadcast on port `37421`.
-2. **Manual Proxy Host**: Set this to the IP address or hostname of the server running PrintPilotProxy (e.g., `192.168.10.10`).
+1. **Auto-Discovery**: PrintPilot clients can automatically discover PrintPilotProxy on the local network using UDP on port `37421` (IPv4 broadcast and IPv6 link-local multicast `ff12::5050:922d`).
+2. **Manual Proxy Host**: Set this to the IPv4 or IPv6 address (or hostname for manual proxy mode) of the server running PrintPilotProxy (e.g., `192.168.10.10` or `fd00::10`).
 3. **Proxy Port**: Set this to the port PrintPilotProxy is listening on (default is `3128`).
 4. **Protocols & Tunneling**: PrintPilotProxy supports HTTP and HTTPS/TLS tunneling using the HTTP `CONNECT` method, enabling secure, end-to-end encrypted proxying between PrintPilot clients and the destination SMTP Server / Mail Relay.
 5. **Authentication**: If `RequireAuthentication` is enabled on the proxy, the PrintPilot client must be configured to automatically append a valid zero-touch `Proxy-Authorization: PrintPilot-HMAC ...` header to the `CONNECT` request. This is built into compatible versions of PrintPilot.

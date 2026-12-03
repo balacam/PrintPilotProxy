@@ -21,6 +21,12 @@ public static class DiscoveryConstants
     public const int DefaultUdpPort = 37421;
 
     /// <summary>
+    /// Transient link-local IPv6 multicast group (RFC 4291: T=1, scope=2) for LAN discovery on IPv6 networks.
+    /// Group ID encodes "PP" (0x5050) and UDP port 37421 (0x922d).
+    /// </summary>
+    public const string Ipv6MulticastAddress = "ff12::5050:922d";
+
+    /// <summary>
     /// Forward proxy protocol identifier.
     /// </summary>
     public const string HttpConnectProtocol = "http-connect";

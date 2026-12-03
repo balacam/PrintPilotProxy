@@ -1,8 +1,18 @@
 # Changelog
 
+## [1.2.2] - 2026-12-03
+
+### Added
+- Added IPv6 LAN auto-discovery over UDP 37421 link-local multicast (`ff12::5050:922d`) alongside IPv4 broadcast (`255.255.255.255`), returning the matching IPv4 or IPv6 listener address for the client's subnet.
+
+### Fixed
+- Isolated `NamedPipeServerStream.RunAsClient` in `NamedPipeIpcServer.ResolveWindowsCallerIdentity` onto a flow-suppressed `ExecutionContext` so client impersonation state cannot leak into async continuations of the `LocalSystem` IPC handler (which caused `UnauthorizedAccessException` during configuration backup/save after the first `await` when applying settings from a non-elevated Windows desktop user).
+- Prevented `WindowsPathProvider.EnsureDirectoriesExist` from re-granting `BUILTIN\Users` read access to the `backups` directory on repeated calls.
+
 ## [1.2.1] - 2026-12-03
 
 ### Added
+- Added IPv6 LAN discovery support alongside IPv4 broadcast on UDP `37421`: `UdpBroadcastDiscoveryTransport` now binds a companion IPv6 socket (`[::]:37421`, `DualMode = false`) and joins the link-local multicast group `ff12::5050:922d` across operational IPv6 interfaces (re-joining on network changes). `ProxyDiscoveryService` resolves IPv6 clients to the matching adapter/prefix (preferring ULA over GUA and stripping server-local scope IDs), `UnobtaniumProxyEngine` formats IPv6 endpoints in RFC 3986 `[ip]:port` notation and adds a companion `[::]` listener in `AllInterfaces` mode when supported.
 - Added Docker support (`Dockerfile`, `.dockerignore`, `deploy/docker/docker-compose.yml`, `docs/DOCKER.md`) with a non-root Linux container image running `PrintPilotProxy.Service` and the `printpilotproxy` CLI under `PRINTPILOTPROXY_ROOT=/data`.
 
 ### Changed

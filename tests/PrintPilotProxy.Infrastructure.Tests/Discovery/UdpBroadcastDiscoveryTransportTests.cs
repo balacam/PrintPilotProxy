@@ -104,4 +104,56 @@ public class UdpBroadcastDiscoveryTransportTests
             await transport.StopAsync();
         }
     }
+
+    [Fact]
+    public async Task Transport_EndToEnd_Ipv6Loopback_ReceivesRequestAndSendsResponse()
+    {
+        if (!Socket.OSSupportsIPv6) return;
+
+        var testPort = 37427;
+        var rateLimiter = new DiscoveryRateLimiter(maxRequestsPerWindow: 20);
+        var transport = new UdpBroadcastDiscoveryTransport(rateLimiter, NullLogger<UdpBroadcastDiscoveryTransport>.Instance, testPort);
+
+        try
+        {
+            await transport.StartAsync((req, clientEp) =>
+            {
+                var resp = new DiscoveryResponse
+                {
+                    Service = "PrintPilotProxy",
+                    ProtocolVersion = 1,
+                    Version = "0.5.0",
+                    Host = clientEp.Address.AddressFamily == AddressFamily.InterNetworkV6 ? "::1" : "127.0.0.1",
+                    ProxyPort = 3128,
+                    InstanceId = "test-guid-v6",
+                    Protocol = "http-connect"
+                };
+                return Task.FromResult<DiscoveryResponse?>(resp);
+            });
+
+            using var testClient = new UdpClient(AddressFamily.InterNetworkV6);
+            testClient.Client.DualMode = false;
+            var requestBytes = JsonSerializer.SerializeToUtf8Bytes(new DiscoveryRequest
+            {
+                Service = "PrintPilotProxy",
+                ProtocolVersion = 1,
+                Request = "discover"
+            });
+            await testClient.SendAsync(requestBytes, requestBytes.Length, new IPEndPoint(IPAddress.IPv6Loopback, testPort));
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var receiveResult = await testClient.ReceiveAsync(cts.Token);
+
+            var response = JsonSerializer.Deserialize<DiscoveryResponse>(receiveResult.Buffer);
+            response.Should().NotBeNull();
+            response!.Service.Should().Be("PrintPilotProxy");
+            response.Host.Should().Be("::1");
+            response.ProxyPort.Should().Be(3128);
+            response.InstanceId.Should().Be("test-guid-v6");
+        }
+        finally
+        {
+            await transport.StopAsync();
+        }
+    }
 }

@@ -40,10 +40,24 @@ public class NetworkInterfaceDiscovery : INetworkInterfaceDiscovery
                          ni.NetworkInterfaceType != NetworkInterfaceType.Loopback)
             .Select(ni =>
             {
-                var addresses = ni.GetIPProperties().UnicastAddresses
+                var ipProps = ni.GetIPProperties();
+                var addresses = ipProps.UnicastAddresses
                     .Select(ua => ua.Address)
                     .Where(IsUsableLocalAddress)
                     .ToList();
+
+                int? ipv6Index = null;
+                try
+                {
+                    if (ni.Supports(NetworkInterfaceComponent.IPv6))
+                    {
+                        ipv6Index = ipProps.GetIPv6Properties()?.Index;
+                    }
+                }
+                catch
+                {
+                    // Adapter does not expose IPv6 properties on this host.
+                }
 
                 var isPrivate = addresses.Any(IsPrivateIp);
                 if (addresses.Count == 0 && ni.OperationalStatus != OperationalStatus.Up)
@@ -58,7 +72,8 @@ public class NetworkInterfaceDiscovery : INetworkInterfaceDiscovery
                     InterfaceType = ni.NetworkInterfaceType.ToString(),
                     IsOperational = true,
                     IsPrivate = isPrivate,
-                    Addresses = addresses.Select(a => a.ToString()).ToList()
+                    Addresses = addresses.Select(a => a.ToString()).ToList(),
+                    Ipv6InterfaceIndex = ipv6Index
                 };
             })
             .Where(ni => ni is not null)
@@ -103,6 +118,13 @@ public class NetworkInterfaceDiscovery : INetworkInterfaceDiscovery
 
     private static bool IsPrivateIp(IPAddress ipAddress)
     {
+        if (ipAddress.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+        {
+            byte[] v6Bytes = ipAddress.GetAddressBytes();
+            // Unique Local Addresses (fc00::/7, typically fd00::/8)
+            return (v6Bytes[0] & 0xfe) == 0xfc;
+        }
+
         if (ipAddress.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
             return false;
 

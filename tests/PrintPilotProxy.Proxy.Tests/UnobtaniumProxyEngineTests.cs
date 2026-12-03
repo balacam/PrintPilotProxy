@@ -292,4 +292,45 @@ public class UnobtaniumProxyEngineTests
         var start = () => engine.StartAsync(new ProxyConfiguration { Security = new SecuritySettings { RequireAuthentication = true } });
         await start.Should().ThrowAsync<InvalidOperationException>();
     }
+
+    [Fact]
+    public async Task Connect_OverIpv6Loopback_FormatsBracketedAddressAndTunnels()
+    {
+        if (!System.Net.Sockets.Socket.OSSupportsIPv6) return;
+
+        using var upstream = new System.Net.Sockets.TcpListener(IPAddress.IPv6Loopback, 0);
+        upstream.Start();
+        using var reservation = new System.Net.Sockets.TcpListener(IPAddress.IPv6Loopback, 0);
+        reservation.Start();
+        var proxyPort = ((IPEndPoint)reservation.LocalEndpoint).Port;
+        reservation.Stop();
+
+        var engine = new UnobtaniumProxyEngine(NullLogger<UnobtaniumProxyEngine>.Instance,
+            _mockAcl.Object, _mockNetworkDiscovery.Object, _mockDataProtector.Object, _mockAuthenticator.Object, pathProvider: TestPaths.Provider);
+        try
+        {
+            await engine.StartAsync(new ProxyConfiguration
+            {
+                Listener = new ListenerSettings { Mode = ListenerMode.SpecificAddress, ListenAddress = "::1", Port = proxyPort },
+                Security = new SecuritySettings { RequireAuthentication = false, DestinationPortRestrictionsEnabled = false }
+            });
+
+            var status = engine.GetStatus();
+            status.State.Should().Be(ProxyState.Running);
+            status.ListeningAddress.Should().Be($"[::1]:{proxyPort}");
+
+            using var client = new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetworkV6);
+            await client.ConnectAsync(IPAddress.IPv6Loopback, proxyPort);
+            var targetPort = ((IPEndPoint)upstream.LocalEndpoint).Port;
+            var request = System.Text.Encoding.ASCII.GetBytes($"CONNECT [::1]:{targetPort} HTTP/1.1\r\nHost: [::1]:{targetPort}\r\n\r\n");
+            await client.GetStream().WriteAsync(request);
+            using var reader = new System.IO.StreamReader(client.GetStream());
+            var statusLine = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            statusLine.Should().Contain("200");
+        }
+        finally
+        {
+            await engine.StopAsync();
+        }
+    }
 }

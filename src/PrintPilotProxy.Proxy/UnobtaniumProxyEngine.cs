@@ -172,6 +172,21 @@ public sealed partial class UnobtaniumProxyEngine : IProxyEngine
             _proxyServer.Start(false); // Starting proxy server
 #pragma warning restore CS0618
 
+            // AllInterfaces binds IPAddress.Any first so existing IPv4 behaviour is guaranteed. Adding IPv6Any
+            // afterwards lets IPv6 LAN clients connect on Windows (and Linux when bindv6only=1) without failing
+            // startup on dual-stack Linux kernels where IPv6Any would collide with the already-bound IPv4 socket.
+            if (configuration.Listener.Mode == ListenerMode.AllInterfaces && System.Net.Sockets.Socket.OSSupportsIPv6)
+            {
+                try
+                {
+                    AddEndPoint(IPAddress.IPv6Any, configuration.Listener.Port);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Could not add companion IPv6 wildcard listener on port {Port}; continuing with IPv4 listener.", configuration.Listener.Port);
+                }
+            }
+
             _state = ProxyState.Running;
             _startedAt = DateTimeOffset.UtcNow;
 
@@ -613,7 +628,12 @@ public sealed partial class UnobtaniumProxyEngine : IProxyEngine
     }
 
     private static string DescribeEndPoints(IEnumerable<ExplicitProxyEndPoint> endpoints)
-        => string.Join(", ", endpoints.Select(e => $"{e.IpAddress}:{e.Port}"));
+        => string.Join(", ", endpoints.Select(e => FormatEndPoint(e.IpAddress, e.Port)));
+
+    private static string FormatEndPoint(IPAddress address, int port)
+        => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+            ? $"[{address}]:{port}"
+            : $"{address}:{port}";
 
     private void LogRequest(SessionEventArgsBase e, IPAddress? clientIp, int statusCode, string? error,
         ProxyRequestOutcome outcome, long bytesTransferred = 0)

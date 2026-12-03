@@ -44,7 +44,10 @@ namespace PrintPilotProxy.Infrastructure.Platform
             EnsureDirectoryWithPermissions(ConfigurationDirectory);
             EnsureDirectoryWithPermissions(LogDirectory);
             EnsureDirectoryWithPermissions(DataDirectory);
-            EnsureDirectoryWithPermissions(BackupDirectory);
+            if (!Directory.Exists(BackupDirectory))
+            {
+                Directory.CreateDirectory(BackupDirectory);
+            }
 
             EnsureFileNotReadOnly(ConfigurationFilePath);
             EnsureSecretsPrivate();

@@ -141,4 +141,40 @@ public class NamedPipeRoundTripTests
     {
         NamedPipeIpcServer.IsActiveConsoleSession(callerSession, activeSession).Should().Be(expected);
     }
+
+    [Fact]
+    public async Task ResolveWindowsCallerIdentity_DoesNotLeakImpersonationAcrossAwait()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var pipeName = "PrintPilotProxy_Test_" + Guid.NewGuid().ToString("N");
+        await using var serverStream = new NamedPipeServerStream(
+            pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        await using var clientStream = new NamedPipeClientStream(
+            ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+
+        var waitTask = serverStream.WaitForConnectionAsync();
+        await clientStream.ConnectAsync(5000);
+        await waitTask;
+
+        // Read one byte from the client before calling RunAsClient (Windows named pipe requirement).
+        // Do not call clientStream.FlushAsync() before the server reads: FlushFileBuffers blocks until the server reads.
+        var readTask = serverStream.ReadAsync(new byte[1]).AsTask();
+        await clientStream.WriteAsync(new byte[] { 0x41 });
+        (await readTask).Should().Be(1);
+
+        await using var ipcServer = new NamedPipeIpcServer();
+        var identity = ipcServer.ResolveWindowsCallerIdentity(serverStream);
+        identity.UserSid.Should().NotBeNullOrWhiteSpace();
+        identity.Name.Should().NotBeNullOrWhiteSpace();
+
+        // After yielding to a ThreadPool continuation, the current thread must not carry a leaked impersonation token.
+        await Task.Yield();
+        await Task.Delay(10);
+        using var after = WindowsIdentity.GetCurrent();
+        after.ImpersonationLevel.Should().Be(TokenImpersonationLevel.None);
+    }
 }

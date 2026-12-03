@@ -6,11 +6,11 @@ PrintPilotProxy ships a Linux container image containing the headless proxy serv
 
 ### From a Release Docker Archive (offline-friendly)
 ```sh
-docker load -i PrintPilotProxy-1.2.1-docker-linux-x64.tar.gz
+docker load -i PrintPilotProxy-1.2.2-docker-linux-x64.tar.gz
 docker run -d --name printpilotproxy --restart unless-stopped \
   -p 3128:3128/tcp -p 37421:37421/udp \
   -v printpilotproxy-data:/data \
-  printpilotproxy:1.2.1
+  printpilotproxy:1.2.2
 ```
 
 ### Build and Run with Docker Compose

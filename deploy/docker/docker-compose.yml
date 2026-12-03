@@ -1,6 +1,6 @@
 services:
   printpilotproxy:
-    image: printpilotproxy:1.2.1
+    image: printpilotproxy:1.2.2
     build:
       context: ../..
       dockerfile: Dockerfile

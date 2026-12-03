@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using PrintPilotProxy.Core.Constants;
 using PrintPilotProxy.Core.Interfaces;
 using PrintPilotProxy.Core.Models;
+using PrintPilotProxy.Core.Validation;
 
 namespace PrintPilotProxy.Infrastructure.Discovery;
 
@@ -154,18 +155,23 @@ public sealed class ProxyDiscoveryService : IProxyDiscoveryService
             // Determine active proxy port: the port the engine really listens on wins over the saved configuration (PROXY-013).
             var proxyPort = listeners.Port ?? await DetermineActiveProxyPortAsync();
 
-            // Determine optimal local host IP matching the client's network interface
-            var (hostIp, interfaceName) = await ResolveHostAddressForClientAsync(clientEndPoint.Address);
+            var clientAddress = NetworkValidator.NormalizeIp(clientEndPoint.Address);
+
+            // Determine optimal local host IP matching the client's address family and network interface
+            var (hostIp, interfaceName) = await ResolveHostAddressForClientAsync(clientAddress, listeners.Addresses);
 
             // A loopback-only listener must never be advertised under a LAN address (interface inventory can change at runtime, so other binds are not restricted).
             if (listeners.Addresses is { Count: > 0 } listening && listening.All(IPAddress.IsLoopback) && !listening.Contains(hostIp))
             {
-                var wanted = IPAddress.IsLoopback(clientEndPoint.Address)
-                    ? listening.FirstOrDefault(IPAddress.IsLoopback)
+                var wanted = IPAddress.IsLoopback(clientAddress)
+                    ? listening.FirstOrDefault(a => a.AddressFamily == clientAddress.AddressFamily && IPAddress.IsLoopback(a))
+                      ?? listening.FirstOrDefault(IPAddress.IsLoopback)
                     : listening.FirstOrDefault(a => !IPAddress.IsLoopback(a));
                 hostIp = wanted ?? listening[0];
                 interfaceName = null;
             }
+
+            hostIp = StripIpv6ScopeId(hostIp);
 
             var instanceId = _instanceProvider.GetInstanceId();
             var appVersion = typeof(ProxyDiscoveryService).Assembly.GetName().Version?.ToString(3) ?? "0.5.0";
@@ -252,23 +258,93 @@ public sealed class ProxyDiscoveryService : IProxyDiscoveryService
         return 3128;
     }
 
-    private async Task<(IPAddress HostIp, string? InterfaceName)> ResolveHostAddressForClientAsync(IPAddress clientAddress)
+    private async Task<(IPAddress HostIp, string? InterfaceName)> ResolveHostAddressForClientAsync(
+        IPAddress clientAddress,
+        List<IPAddress>? activeListeners)
     {
-        // 1. If client is loopback, respond with loopback
+        // 1. If client is loopback, respond with the matching family loopback
         if (IPAddress.IsLoopback(clientAddress))
         {
-            return (IPAddress.Loopback, "Loopback");
+            return clientAddress.AddressFamily == AddressFamily.InterNetworkV6
+                ? (IPAddress.IPv6Loopback, "Loopback")
+                : (IPAddress.Loopback, "Loopback");
         }
 
-        // 2. Fetch fresh network interfaces to handle dynamic DHCP IP changes without stale caching
+        // 2. Fetch fresh network interfaces to handle dynamic DHCP / SLAAC IP changes without stale caching
         var interfaces = (await _networkDiscovery.GetInterfacesAsync()).ToList();
 
-        // 3. Look for an interface whose address matches the client's subnet
+        // 3. IPv6 client resolution: prefer the receiving interface (ScopeId) or matching /64, /48 prefix
+        if (clientAddress.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            // 3a. Link-local multicast requests arrive from fe80::...%scopeId on the receiving NIC.
+            // Prefer a routable (ULA or GUA) IPv6 address on that same adapter.
+            if (clientAddress.IsIPv6LinkLocal && clientAddress.ScopeId != 0)
+            {
+                var matchingAdapter = interfaces.FirstOrDefault(i => i.Ipv6InterfaceIndex == (int)clientAddress.ScopeId);
+                if (matchingAdapter != null)
+                {
+                    var onAdapter = SelectBestIpv6Address(matchingAdapter.Addresses, activeListeners);
+                    if (onAdapter != null)
+                    {
+                        return (onAdapter, matchingAdapter.Name);
+                    }
+                }
+            }
+
+            // 3b. Prefix match (/64 first, then /48) for non-link-local IPv6 clients (ULA / GUA)
+            if (!clientAddress.IsIPv6LinkLocal)
+            {
+                var clientBytes = clientAddress.GetAddressBytes();
+                var prefixMatch = FindIpv6PrefixMatch(interfaces, clientBytes, 8, activeListeners)
+                    ?? FindIpv6PrefixMatch(interfaces, clientBytes, 6, activeListeners);
+                if (prefixMatch.HasValue)
+                {
+                    return prefixMatch.Value;
+                }
+            }
+
+            // 3c. Any operational non-link-local IPv6 address across interfaces
+            (IPAddress Ip, string Name)? bestOperationalV6 = null;
+            foreach (var iface in interfaces)
+            {
+                if (!iface.IsOperational) continue;
+                var candidate = SelectBestIpv6Address(iface.Addresses, activeListeners);
+                if (candidate == null) continue;
+
+                if (bestOperationalV6 is null || IsBetterIpv6Candidate(candidate, bestOperationalV6.Value.Ip, activeListeners))
+                {
+                    bestOperationalV6 = (candidate, iface.Name);
+                }
+            }
+
+            if (bestOperationalV6.HasValue)
+            {
+                return bestOperationalV6.Value;
+            }
+
+            // 3d. Fallback to any usable IPv6 address reported by network discovery
+            var usableV6 = (await _networkDiscovery.GetUsablePrivateIpAddressesAsync())
+                .Where(ip => ip.AddressFamily == AddressFamily.InterNetworkV6 && !IPAddress.IsLoopback(ip) && !IsLinkLocal(ip))
+                .ToList();
+            if (usableV6.Count > 0)
+            {
+                var best = usableV6.OrderByDescending(ip => ScoreIpv6Candidate(ip, activeListeners)).First();
+                return (best, null);
+            }
+
+            // 3e. If the proxy is explicitly bound to an IPv6 address (e.g. SpecificAddress link-local), advertise it without server ScopeId
+            var listeningV6 = activeListeners?.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetworkV6 && !IPAddress.IsLoopback(a));
+            if (listeningV6 != null)
+            {
+                return (StripIpv6ScopeId(listeningV6), null);
+            }
+        }
+
+        // 4. IPv4 client subnet match (/24 first, then /16, then /8)
         if (clientAddress.AddressFamily == AddressFamily.InterNetwork)
         {
             var clientBytes = clientAddress.GetAddressBytes();
 
-            // Try /24 match first, then /16, then /8
             foreach (var iface in interfaces)
             {
                 foreach (var addrStr in iface.Addresses)
@@ -315,7 +391,7 @@ public sealed class ProxyDiscoveryService : IProxyDiscoveryService
             }
         }
 
-        // 4. If no subnet match found, pick the best private non-loopback operational interface
+        // 5. If no subnet match found, pick the best private non-loopback operational IPv4 interface
         foreach (var iface in interfaces)
         {
             if (!iface.IsOperational) continue;
@@ -332,17 +408,110 @@ public sealed class ProxyDiscoveryService : IProxyDiscoveryService
             }
         }
 
-        // 5. Fallback to any usable private IP from network discovery
+        // 6. Fallback to any usable private IP from network discovery (matching family first)
         var usableIps = (await _networkDiscovery.GetUsablePrivateIpAddressesAsync()).ToList();
-        var fallbackIp = usableIps.FirstOrDefault(ip => !IPAddress.IsLoopback(ip) && !IsLinkLocal(ip));
+        var fallbackIp = usableIps.FirstOrDefault(ip => ip.AddressFamily == clientAddress.AddressFamily && !IPAddress.IsLoopback(ip) && !IsLinkLocal(ip))
+            ?? usableIps.FirstOrDefault(ip => !IPAddress.IsLoopback(ip) && !IsLinkLocal(ip));
         if (fallbackIp != null)
         {
             return (fallbackIp, null);
         }
 
-        // 6. Last resort
-        return (IPAddress.Loopback, "Loopback");
+        // 7. Last resort
+        return clientAddress.AddressFamily == AddressFamily.InterNetworkV6
+            ? (IPAddress.IPv6Loopback, "Loopback")
+            : (IPAddress.Loopback, "Loopback");
     }
+
+    private static (IPAddress Ip, string Name)? FindIpv6PrefixMatch(
+        List<DiscoveredNetworkInterface> interfaces,
+        byte[] clientBytes,
+        int prefixBytes,
+        List<IPAddress>? activeListeners)
+    {
+        (IPAddress Ip, string Name)? best = null;
+        foreach (var iface in interfaces)
+        {
+            foreach (var addrStr in iface.Addresses)
+            {
+                if (!IPAddress.TryParse(addrStr, out var localIp) ||
+                    localIp.AddressFamily != AddressFamily.InterNetworkV6 ||
+                    IPAddress.IsLoopback(localIp) ||
+                    IsLinkLocal(localIp) ||
+                    localIp.IsIPv6Multicast)
+                {
+                    continue;
+                }
+
+                var localBytes = localIp.GetAddressBytes();
+                var matched = true;
+                for (var i = 0; i < prefixBytes; i++)
+                {
+                    if (localBytes[i] != clientBytes[i])
+                    {
+                        matched = false;
+                        break;
+                    }
+                }
+
+                if (!matched) continue;
+
+                if (best is null || IsBetterIpv6Candidate(localIp, best.Value.Ip, activeListeners))
+                {
+                    best = (localIp, iface.Name);
+                }
+            }
+        }
+
+        return best;
+    }
+
+    private static IPAddress? SelectBestIpv6Address(IEnumerable<string> addressStrings, List<IPAddress>? activeListeners)
+    {
+        IPAddress? best = null;
+        foreach (var addrStr in addressStrings)
+        {
+            if (!IPAddress.TryParse(addrStr, out var localIp) ||
+                localIp.AddressFamily != AddressFamily.InterNetworkV6 ||
+                IPAddress.IsLoopback(localIp) ||
+                IsLinkLocal(localIp) ||
+                localIp.IsIPv6Multicast)
+            {
+                continue;
+            }
+
+            if (best is null || IsBetterIpv6Candidate(localIp, best, activeListeners))
+            {
+                best = localIp;
+            }
+        }
+
+        return best;
+    }
+
+    private static bool IsBetterIpv6Candidate(IPAddress candidate, IPAddress current, List<IPAddress>? activeListeners)
+        => ScoreIpv6Candidate(candidate, activeListeners) > ScoreIpv6Candidate(current, activeListeners);
+
+    private static int ScoreIpv6Candidate(IPAddress address, List<IPAddress>? activeListeners)
+    {
+        var score = 0;
+        if (activeListeners != null && activeListeners.Contains(address))
+        {
+            score += 4;
+        }
+        // Prefer Unique Local Addresses (fc00::/7) for LAN traffic over global unicast
+        var bytes = address.GetAddressBytes();
+        if ((bytes[0] & 0xfe) == 0xfc)
+        {
+            score += 2;
+        }
+        return score;
+    }
+
+    private static IPAddress StripIpv6ScopeId(IPAddress address)
+        => address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0
+            ? new IPAddress(address.GetAddressBytes())
+            : address;
 
     private static bool IsLinkLocal(IPAddress address)
     {

@@ -160,47 +160,74 @@ public sealed class NamedPipeIpcServer : IIpcServer, IAsyncDisposable
     private static extern bool GetTokenInformation(IntPtr TokenHandle, uint TokenInformationClass, out uint TokenInformation, uint TokenInformationLength, out uint ReturnLength);
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private IpcClientIdentity ResolveWindowsCallerIdentity(NamedPipeServerStream stream)
+    internal IpcClientIdentity ResolveWindowsCallerIdentity(NamedPipeServerStream stream)
     {
         try
         {
+            // Run stream.RunAsClient on an isolated ExecutionContext so WindowsIdentity impersonation state
+            // cannot leak into subsequent async continuations of the privileged LocalSystem IPC handler.
             IpcClientIdentity? identity = null;
-            stream.RunAsClient(() =>
+            Exception? captured = null;
+            using var completed = new ManualResetEventSlim(false);
+            using (ExecutionContext.SuppressFlow())
             {
-                using var windowsIdentity = WindowsIdentity.GetCurrent();
-                var userSid = windowsIdentity.User?.Value ?? string.Empty;
-                var name = windowsIdentity.Name;
-                var isSystem = windowsIdentity.User?.IsWellKnown(WellKnownSidType.LocalSystemSid) == true;
-                var isAdmin = new WindowsPrincipal(windowsIdentity).IsInRole(WindowsBuiltInRole.Administrator);
-                var isInteractive = windowsIdentity.User?.IsWellKnown(WellKnownSidType.InteractiveSid) == true
-                                 || windowsIdentity.Groups?.Any(g => (g as SecurityIdentifier)?.IsWellKnown(WellKnownSidType.InteractiveSid) == true) == true;
-
-                var activeConsoleSessionId = QueryActiveConsoleSessionId();
-                
-                int callerSessionId = System.Diagnostics.Process.GetCurrentProcess().SessionId;
-                try 
+                ThreadPool.UnsafeQueueUserWorkItem(_ =>
                 {
-                    uint tokenSessionId = 0;
-                    if (GetTokenInformation(windowsIdentity.AccessToken.DangerousGetHandle(), 12, out tokenSessionId, 4, out uint returnLength))
+                    try
                     {
-                        callerSessionId = (int)tokenSessionId;
+                        stream.RunAsClient(() =>
+                        {
+                            using var windowsIdentity = WindowsIdentity.GetCurrent();
+                            var userSid = windowsIdentity.User?.Value ?? string.Empty;
+                            var name = windowsIdentity.Name;
+                            var isSystem = windowsIdentity.User?.IsWellKnown(WellKnownSidType.LocalSystemSid) == true;
+                            var isAdmin = new WindowsPrincipal(windowsIdentity).IsInRole(WindowsBuiltInRole.Administrator);
+                            var isInteractive = windowsIdentity.User?.IsWellKnown(WellKnownSidType.InteractiveSid) == true
+                                             || windowsIdentity.Groups?.Any(g => (g as SecurityIdentifier)?.IsWellKnown(WellKnownSidType.InteractiveSid) == true) == true;
+
+                            var activeConsoleSessionId = QueryActiveConsoleSessionId();
+
+                            int callerSessionId = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+                            try
+                            {
+                                uint tokenSessionId = 0;
+                                if (GetTokenInformation(windowsIdentity.AccessToken.DangerousGetHandle(), 12, out tokenSessionId, 4, out uint returnLength))
+                                {
+                                    callerSessionId = (int)tokenSessionId;
+                                }
+                            }
+                            catch { }
+
+                            bool isActiveConsoleUser = IsActiveConsoleSession(callerSessionId, activeConsoleSessionId) || isSystem || isAdmin;
+
+                            identity = new IpcClientIdentity
+                            {
+                                UserSid = userSid,
+                                Name = string.IsNullOrWhiteSpace(name) ? "DesktopUser" : name,
+                                SessionId = callerSessionId,
+                                IsLocalSystem = isSystem,
+                                IsAdministrator = isAdmin,
+                                IsInteractiveUser = isInteractive,
+                                IsActiveConsoleUser = isActiveConsoleUser
+                            };
+                        });
                     }
-                } 
-                catch { }
+                    catch (Exception ex)
+                    {
+                        captured = ex;
+                    }
+                    finally
+                    {
+                        completed.Set();
+                    }
+                }, null);
+            }
 
-                bool isActiveConsoleUser = IsActiveConsoleSession(callerSessionId, activeConsoleSessionId) || isSystem || isAdmin;
-
-                identity = new IpcClientIdentity
-                {
-                    UserSid = userSid,
-                    Name = string.IsNullOrWhiteSpace(name) ? "DesktopUser" : name,
-                    SessionId = callerSessionId,
-                    IsLocalSystem = isSystem,
-                    IsAdministrator = isAdmin,
-                    IsInteractiveUser = isInteractive,
-                    IsActiveConsoleUser = isActiveConsoleUser
-                };
-            });
+            completed.Wait();
+            if (captured is not null)
+            {
+                throw captured;
+            }
 
             return identity ?? IpcClientIdentity.Unknown;
         }

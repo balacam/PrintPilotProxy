@@ -9,7 +9,7 @@ PrintPilotProxy solves this problem by acting as a controlled intermediary. It s
 
 ## PrintPilot ↔ PrintPilotProxy Relationship
 - **Why it exists**: To act as a secure bridge for isolated PrintPilot clients that lack direct outbound internet access.
-- **Auto-Discovery**: PrintPilot clients automatically locate the proxy on the LAN via UDP broadcasts on port 37421. The proxy responds with its IP, port, and authentication requirements.
+- **Auto-Discovery**: PrintPilot clients automatically locate the proxy on the LAN via UDP on port 37421 using IPv4 broadcast (`255.255.255.255`) and IPv6 link-local multicast (`ff12::5050:922d`). The proxy responds with its matching IPv4 or IPv6 IP, port, and authentication requirements.
 - **Communication Flow**: PrintPilot sends standard HTTP `CONNECT` requests to the proxy (TCP 3128). The proxy establishes a blind TCP tunnel to the external server (e.g., SMTP). The client and external server communicate securely via TLS over this tunnel.
 - **Authentication**: If enabled, PrintPilot sends a `PrintPilot-HMAC` zero-touch cryptographic signature in the `Proxy-Authorization` header.
 - **Security Boundaries**: The proxy validates the IP ACL, the HMAC signature (if enabled), the destination port and (if enabled) the requested destination host. It does not perform SSL/TLS decryption (no MITM). It simply forwards the encrypted traffic.
@@ -25,7 +25,7 @@ The project is built on .NET 10 (LTS) and consists of cleanly separated layers:
 
 ## Runtime & Communication Model
 1. **Client to Proxy (Tunneling)**: Clients connect to the proxy via TCP (default port 3128) and issue HTTP CONNECT requests.
-2. **Auto-Discovery**: Clients use UDP broadcasts on port 37421.
+2. **Auto-Discovery**: Clients use UDP on port 37421 (IPv4 broadcast and IPv6 link-local multicast `ff12::5050:922d`).
 3. **IPC (Inter-Process Communication)**: The Management App and the CLI talk to the service over its local management channel to read status and update configurations: a named pipe on Windows, a Unix domain socket on Linux/macOS (same JSON protocol).
 
 ## Security Model Overview

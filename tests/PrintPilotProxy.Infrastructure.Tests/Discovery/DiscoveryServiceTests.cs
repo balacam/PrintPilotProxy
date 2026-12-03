@@ -277,4 +277,105 @@ public class DiscoveryServiceTests
         service.IsRunning.Should().BeFalse();
         _mockTransport.Verify(t => t.StopAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task HandleDiscoveryRequest_Ipv6Client_MatchesPrefixAndReturnsIpv6()
+    {
+        _mockProxyEngine.Setup(e => e.GetStatus()).Returns(new ProxyStatus
+        {
+            State = ProxyState.Running,
+            ListeningAddress = "[fd10:1::10]:3128, [fd20:2::10]:3128"
+        });
+        _mockNetworkDiscovery.Setup(n => n.GetInterfacesAsync())
+            .ReturnsAsync(new List<DiscoveredNetworkInterface>
+            {
+                new()
+                {
+                    Name = "Ethernet 1",
+                    IsOperational = true,
+                    IsPrivate = true,
+                    Addresses = new List<string> { "192.168.1.10", "fd10:1::10" }
+                },
+                new()
+                {
+                    Name = "Ethernet 2",
+                    IsOperational = true,
+                    IsPrivate = true,
+                    Addresses = new List<string> { "10.0.0.10", "fd20:2::10" }
+                }
+            });
+
+        var service = CreateService();
+        var request = new DiscoveryRequest { Service = "PrintPilotProxy", ProtocolVersion = 1, Request = "discover" };
+
+        var resp1 = await service.HandleDiscoveryRequestAsync(request, new IPEndPoint(IPAddress.Parse("fd10:1::50"), 41000));
+        resp1.Should().NotBeNull();
+        resp1!.Host.Should().Be("fd10:1::10");
+        resp1.InterfaceName.Should().Be("Ethernet 1");
+
+        var resp2 = await service.HandleDiscoveryRequestAsync(request, new IPEndPoint(IPAddress.Parse("fd20:2::99"), 41001));
+        resp2.Should().NotBeNull();
+        resp2!.Host.Should().Be("fd20:2::10");
+        resp2.InterfaceName.Should().Be("Ethernet 2");
+    }
+
+    [Fact]
+    public async Task HandleDiscoveryRequest_Ipv6LinkLocalClient_MatchesAdapterByScopeIdAndPrefersUla()
+    {
+        _mockProxyEngine.Setup(e => e.GetStatus()).Returns(new ProxyStatus
+        {
+            State = ProxyState.Running,
+            ListeningAddress = "[2001:db8:1::10]:3128, [fd00:2::20]:3128"
+        });
+        _mockNetworkDiscovery.Setup(n => n.GetInterfacesAsync())
+            .ReturnsAsync(new List<DiscoveredNetworkInterface>
+            {
+                new()
+                {
+                    Name = "Ethernet 1",
+                    IsOperational = true,
+                    IsPrivate = false,
+                    Ipv6InterfaceIndex = 7,
+                    Addresses = new List<string> { "2001:db8:1::10" }
+                },
+                new()
+                {
+                    Name = "Ethernet 2",
+                    IsOperational = true,
+                    IsPrivate = true,
+                    Ipv6InterfaceIndex = 12,
+                    Addresses = new List<string> { "2001:db8:2::20", "fd00:2::20" }
+                }
+            });
+
+        var service = CreateService();
+        var request = new DiscoveryRequest { Service = "PrintPilotProxy", ProtocolVersion = 1, Request = "discover" };
+        var linkLocalClient = IPAddress.Parse("fe80::abcd:1234%12");
+
+        var response = await service.HandleDiscoveryRequestAsync(request, new IPEndPoint(linkLocalClient, 52000));
+
+        response.Should().NotBeNull();
+        response!.Host.Should().Be("fd00:2::20");
+        response.Host.Should().NotContain("%");
+        response.InterfaceName.Should().Be("Ethernet 2");
+    }
+
+    [Fact]
+    public async Task HandleDiscoveryRequest_Ipv6LoopbackClient_ReturnsIpv6Loopback()
+    {
+        _mockProxyEngine.Setup(e => e.GetStatus()).Returns(new ProxyStatus
+        {
+            State = ProxyState.Running,
+            ListeningAddress = "[::1]:3128"
+        });
+
+        var service = CreateService();
+        var request = new DiscoveryRequest { Service = "PrintPilotProxy", ProtocolVersion = 1, Request = "discover" };
+
+        var response = await service.HandleDiscoveryRequestAsync(request, new IPEndPoint(IPAddress.IPv6Loopback, 53000));
+
+        response.Should().NotBeNull();
+        response!.Host.Should().Be("::1");
+        response.ProxyPort.Should().Be(3128);
+    }
 }
