@@ -55,20 +55,20 @@ Controls which IP addresses can connect to the proxy. **Deny-by-default is recom
 
 | Property | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `Mode` | string or number | `"AllowList"` on a new installation, and whenever an existing file does not state it | Allowed values: `"AllowAll"` (`0`), `"AllowList"` (`1`). A fresh install creates its configuration with `AllowList` and an empty list, so no client is accepted until one is added. A file that states a mode keeps it, `AllowAll` included. A file whose `clientAccess` section is missing (or `null`), or has no `mode`, is loaded as `AllowList` with whatever `allowedClients` it lists, and the service logs a warning naming the file and the reason (PX-03). The file itself is not rewritten; the next configuration saved from the Management App writes the mode explicitly. A configuration sent over the management channel without `clientAccess.mode` is refused. Up to 1.0.2 such a file was loaded as `AllowAll`. |
+| `Mode` | string or number | `"AllowAll"` on a new installation; `"AllowList"` if an existing file omits it | Allowed values: `"AllowAll"` (`0`), `"AllowList"` (`1`). A fresh install creates its configuration with `AllowAll` so LAN PrintPilot clients work immediately. A file that states a mode keeps it, `AllowList` or `AllowAll`. A file whose `clientAccess` section is missing (or `null`), or has no `mode`, still fails closed to `AllowList` with whatever `allowedClients` it lists, and the service logs a warning naming the file and the reason (PX-03). The file itself is not rewritten; the next configuration saved from the Management App writes the mode explicitly. A configuration sent over the management channel without `clientAccess.mode` is refused. |
 | `AllowedClients` | array | `[]` | List of explicit client objects. Each object contains `Name` (string), `IpOrCidr` (string), `Description` (string) and `Enabled` (bool, default `true`); `Id`, `CreatedAt` and `ModifiedAt` are maintained automatically. |
 
 ## Security Settings (`Security`)
 
 | Property | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `DestinationPortRestrictionsEnabled`| bool | `true` | If true, only connections to `AllowedDestinationPorts` are permitted. |
+| `DestinationPortRestrictionsEnabled`| bool | `false` | If true, only connections to `AllowedDestinationPorts` are permitted. Default `false` (all destination ports allowed). |
 | `AllowedDestinationPorts` | array of int | `[80, 443, 587, 465]` | The outbound ports the proxy is allowed to connect to (web and SMTP submission). |
 | `RequireAuthentication` | bool | `false` | If true, requires valid HMAC authentication headers from the client. |
 | `DestinationHostRestrictionsEnabled` | bool | `false` | If true, a CONNECT or plain HTTP request is forwarded only when the host the client asked for matches `AllowedDestinationHosts`; any other host gets `403 Forbidden`. Checked after the port restriction. Takes effect when the configuration is applied, without a proxy restart. Off by default, so existing configurations behave as before. See [SECURITY.md](SECURITY.md#2a-destination-host-allow-list-optional). |
-| `AllowedDestinationHosts` | array of string | `[]` | Entries: an exact host name (`smtp.office365.com`, case-insensitive, trailing dot ignored), a wildcard `*.example.com` (any subdomain, not `example.com` itself), a single IP address (`203.0.113.10`, `[2001:db8::25]`) or a CIDR range (`198.51.100.0/24`). Names match names and IP/CIDR entries match literal-IP requests; nothing is resolved. Every entry is validated, also while the restriction is off; an enabled restriction with an empty list is rejected. There is no UI for these two settings yet: edit config.json and restart the proxy, or send them over the management channel. The Management App keeps them unchanged when it saves other settings. |
+| `AllowedDestinationHosts` | array of string | `[]` | Entries: an exact host name (`smtp.office365.com`, case-insensitive, trailing dot ignored), a wildcard `*.example.com` (any subdomain, not `example.com` itself), a single IP address (`203.0.113.10`, `[2001:db8::25]`) or a CIDR range (`198.51.100.0/24`). Names match names and IP/CIDR entries match literal-IP requests; nothing is resolved. Every entry is validated, also while the restriction is off; an enabled restriction with an empty list is rejected. Edit from Avalonia's Security page or with the CLI; the WPF app keeps them unchanged when it saves other settings. |
 
-A missing `Security` section loads with port restrictions on and the default ports above, host restrictions off.
+A missing `Security` section loads with port restrictions off (default ports `[80, 443, 587, 465]` if enabled later) and host restrictions off.
 
 ## Logging Settings (`Logging`)
 

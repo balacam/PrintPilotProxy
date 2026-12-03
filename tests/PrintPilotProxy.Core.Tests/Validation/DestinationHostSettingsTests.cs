@@ -91,9 +91,10 @@ public class DestinationHostSettingsTests
     [Fact]
     public void Audit_RestrictionOff_DoesNotRaiseTheOverallLevel()
     {
-        // A default, otherwise clean configuration must not turn "Warning" because an optional feature is off.
+        // A locked-down configuration must not turn "Warning" because an optional feature is off.
         var config = new ProxyConfiguration();
         config.ClientAccess.Mode = ClientAccessMode.AllowList;
+        config.Security.DestinationPortRestrictionsEnabled = true;
         config.ClientAccess.AllowedClients.Add(new AllowedClient { Name = "PC", IpOrCidr = "192.168.1.10", Enabled = true });
 
         var audit = new SecurityAuditor().Audit(config);

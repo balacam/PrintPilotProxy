@@ -19,7 +19,7 @@ Run the solution checks locally before pushing. `scripts/verify.ps1` runs all th
 
 ## Rules that are easy to get wrong
 
-- Deny-by-default: client IP must be in the ACL, destination ports are restricted, optional `PrintPilot-HMAC` auth in `Proxy-Authorization`. Never add TLS interception (no MITM); the proxy only tunnels.
+- Access control: new installations start in `AllowAll` mode with destination port restrictions off (`DestinationPortRestrictionsEnabled = false`) for zero-friction LAN setup; administrators can switch to `AllowList`, enable destination port/host restrictions, or enable optional `PrintPilot-HMAC` auth in `Proxy-Authorization`. Never add TLS interception (no MITM); the proxy only tunnels.
 - Clients find the proxy by UDP broadcast on 37421 and connect on TCP 3128. Changing either breaks deployed PrintPilot clients.
 - Windows paths, the pipe name and ACL, DPAPI and the service name must not change: existing installs upgrade in place. CLI text is English only and not in the resx set.
 - The proxy is a transport only. Authentication, licensing and device enrollment belong to PrintPilotServer / `alacam.it`.

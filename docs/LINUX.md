@@ -74,7 +74,7 @@ sudo ./install.sh
 `/var/log/printpilotproxy` (owner `printpilotproxy`, mode 0750), installs and enables the systemd unit and starts it.
 `--no-start` installs without starting. It is safe to run again.
 
-A new installation is closed: allow-list mode with no clients, so every client gets 403 until you add one.
+A new installation starts in `AllowAll` mode with destination port restrictions off so LAN PrintPilot clients can connect right away. Switch to `AllowList` (`printpilotproxy access mode allow-list --yes`) and add allowed clients when locking down production networks.
 
 ### 2. Allow a client and check the status
 

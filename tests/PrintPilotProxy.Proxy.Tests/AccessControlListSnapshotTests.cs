@@ -73,6 +73,7 @@ public class AccessControlListSnapshotTests
     public void Refresh_TakesASnapshot_LaterConfigurationEditsNeedAnotherRefresh()
     {
         var config = AllowList(("192.168.1.10", true));
+        config.Security.DestinationPortRestrictionsEnabled = true;
         config.Security.AllowedDestinationPorts = new List<int> { 443 };
         var acl = new AccessControlList(config);
 

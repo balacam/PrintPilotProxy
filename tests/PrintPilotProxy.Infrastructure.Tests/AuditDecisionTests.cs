@@ -137,9 +137,10 @@ public class AuditDecisionTests
         }
     }
 
-    // PROXY-002: a brand-new installation starts closed; an existing file is not changed.
+    // A brand-new installation starts in AllowAll with all destination ports allowed; existing files keep their mode,
+    // and damaged files without clientAccess/mode still fail closed (PX-03).
     [Fact]
-    public async Task FirstRunConfiguration_StartsClosed_ButExistingFilesKeepTheirMode()
+    public async Task FirstRunConfiguration_StartsOpen_ButExistingAndDamagedFilesBehaveSafely()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"firstrun_{Guid.NewGuid():N}");
         Directory.CreateDirectory(dir);
@@ -153,12 +154,13 @@ public class AuditDecisionTests
         try
         {
             var fresh = await manager.LoadAsync();
-            fresh.ClientAccess.Mode.Should().Be(ClientAccessMode.AllowList);
+            fresh.ClientAccess.Mode.Should().Be(ClientAccessMode.AllowAll);
+            fresh.Security.DestinationPortRestrictionsEnabled.Should().BeFalse();
             fresh.ClientAccess.AllowedClients.Should().BeEmpty();
 
-            await File.WriteAllTextAsync(configPath, "{\"schemaVersion\":2,\"clientAccess\":{\"mode\":\"allowAll\"}}");
+            await File.WriteAllTextAsync(configPath, "{\"schemaVersion\":2,\"clientAccess\":{\"mode\":\"allowList\"}}");
             var existing = await manager.LoadAsync();
-            existing.ClientAccess.Mode.Should().Be(ClientAccessMode.AllowAll);
+            existing.ClientAccess.Mode.Should().Be(ClientAccessMode.AllowList);
 
             // PX-03: a file that lost its clientAccess section, or only its mode, stays closed.
             await File.WriteAllTextAsync(configPath, "{\"schemaVersion\":2}");

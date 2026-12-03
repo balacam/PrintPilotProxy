@@ -18,5 +18,9 @@
     <ProjectReference Include="..\PrintPilotProxy.Core\PrintPilotProxy.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="PrintPilotProxy.Infrastructure.Tests" />
+  </ItemGroup>
+
 </Project>
 

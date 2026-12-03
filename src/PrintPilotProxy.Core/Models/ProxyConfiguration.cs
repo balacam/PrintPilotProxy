@@ -156,11 +156,10 @@ public enum ClientAccessMode
 public sealed class ClientAccessSettings
 {
     /// <summary>
-    /// Access mode. Defaults to <see cref="ClientAccessMode.AllowList"/> (deny by default), so a config file that lost its
-    /// clientAccess section or mode does not open the proxy to everyone. Files always write the mode, so an explicit
-    /// AllowAll is kept.
+    /// Access mode. Defaults to <see cref="ClientAccessMode.AllowAll"/> for new installations; a damaged file that omits
+    /// <c>clientAccess</c> or its <c>mode</c> still fails closed to <see cref="ClientAccessMode.AllowList"/> when loaded.
     /// </summary>
-    public ClientAccessMode Mode { get; set; } = ClientAccessMode.AllowList;
+    public ClientAccessMode Mode { get; set; } = ClientAccessMode.AllowAll;
 
     /// <summary>
     /// List of explicitly allowed clients.
@@ -181,9 +180,9 @@ public sealed class SecuritySettings
 
     /// <summary>
     /// Whether destination port restrictions are enabled.
-    /// When false, all destination ports are allowed (less secure).
+    /// Defaults to false (all destination ports allowed). Set to true to restrict traffic to <see cref="AllowedDestinationPorts"/>.
     /// </summary>
-    public bool DestinationPortRestrictionsEnabled { get; set; } = true;
+    public bool DestinationPortRestrictionsEnabled { get; set; } = false;
 
     /// <summary>
     /// Whether proxy authentication is required (optional, in addition to IP ACL).

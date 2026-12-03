@@ -15,8 +15,8 @@ public partial class AllowedClientsViewModel : ObservableObject, IDisposable
     private readonly IpcClientService _ipc;
     private readonly System.ComponentModel.PropertyChangedEventHandler _onLanguageChanged;
 
-    [ObservableProperty] private bool _modeAllowAll;
-    [ObservableProperty] private bool _modeAllowList = true;
+    [ObservableProperty] private bool _modeAllowAll = true;
+    [ObservableProperty] private bool _modeAllowList = false;
 
     public ObservableCollection<AllowedClientItem> Clients { get; } = new();
 

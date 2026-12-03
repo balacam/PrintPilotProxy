@@ -29,11 +29,11 @@ The project is built on .NET 10 (LTS) and consists of cleanly separated layers:
 3. **IPC (Inter-Process Communication)**: The Management App and the CLI talk to the service over its local management channel to read status and update configurations: a named pipe on Windows, a Unix domain socket on Linux/macOS (same JSON protocol).
 
 ## Security Model Overview
-The proxy operates on a "deny-by-default" principle:
-- **Network ACL**: Client IP addresses must be explicitly allowed.
+The proxy provides optional LAN access control and traffic restrictions:
+- **Network ACL**: New installations start in `AllowAll` mode so LAN PrintPilot clients work immediately; switch to `AllowList` to restrict access to explicit client IP/CIDR entries.
 - **HMAC Authentication**: Optional HMAC checks protocol membership and replay freshness. Its secret is derived from shared client/proxy code, so it is not a unique device or application identity; keep IP ACLs and firewall restrictions.
-- **Destination Restrictions**: Outbound connections are restricted to specific ports (e.g., 80, 443), and optionally to a destination host allow list (name, `*.domain`, IP or CIDR; matched on the requested host, not DNS-pinned; off by default).
-- **Fail closed**: a configuration file that does not state its client access mode is loaded as `AllowList`; an unreadable file keeps the proxy stopped until a valid configuration is applied.
+- **Destination Restrictions**: Outbound destination port restrictions (`DestinationPortRestrictionsEnabled`, default `false`; ports `80, 443, 587, 465` when enabled) and an optional destination host allow list (name, `*.domain`, IP or CIDR; matched on the requested host, not DNS-pinned; off by default).
+- **Fail closed on damaged files**: an existing configuration file that does not state its client access mode is loaded as `AllowList`; an unreadable file keeps the proxy stopped until a valid configuration is applied.
 - **No Interception**: The proxy does NOT perform SSL/TLS decryption.
 
 ## Important Implementation Notes
@@ -53,6 +53,7 @@ The proxy operates on a "deny-by-default" principle:
 
 - `docs/ARCHITECTURE.md` - System overview, component breakdown, engine details.
 - `docs/LINUX.md` - Linux and macOS installation, headless server walkthrough, firewall commands.
+- `docs/DOCKER.md` - Docker container deployment, Compose setup, offline image loading, and host vs bridge networking.
 - `docs/CLI.md` - Command-line reference (generated from the built-in help).
 - `docs/COMMUNICATION.md` - Protocols (HTTP CONNECT, UDP Discovery, IPC, PrintPilot integration).
 - `docs/SECURITY.md` - Security model, threat model, authentication details.

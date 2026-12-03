@@ -113,4 +113,32 @@ public class NamedPipeRoundTripTests
             await server.StopAsync();
         }
     }
+
+    [Fact]
+    public void QueryActiveConsoleSessionId_ResolvesKernel32ExportOnWindows()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Calling WTSGetActiveConsoleSessionId directly must never throw EntryPointNotFoundException.
+        var sessionId = NamedPipeIpcServer.QueryActiveConsoleSessionId();
+        if (System.Diagnostics.Process.GetCurrentProcess().SessionId > 0)
+        {
+            sessionId.Should().NotBe(0u);
+        }
+    }
+
+    [Theory]
+    [InlineData(1, 1u, true)]
+    [InlineData(2, 2u, true)]
+    [InlineData(0, 0u, false)]
+    [InlineData(2, 1u, false)]
+    [InlineData(1, NamedPipeIpcServer.NoActiveConsoleSession, false)]
+    [InlineData(-1, NamedPipeIpcServer.NoActiveConsoleSession, false)]
+    public void IsActiveConsoleSession_EvaluatesSessionMatchSafely(int callerSession, uint activeSession, bool expected)
+    {
+        NamedPipeIpcServer.IsActiveConsoleSession(callerSession, activeSession).Should().Be(expected);
+    }
 }

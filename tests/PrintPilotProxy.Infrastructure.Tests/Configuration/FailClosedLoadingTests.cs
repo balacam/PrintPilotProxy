@@ -103,21 +103,21 @@ public sealed class FailClosedLoadingTests : IDisposable
     }
 
     [Fact]
-    public async Task MissingSecuritySection_KeepsPortRestrictionsWithTheDefaultPorts()
+    public async Task MissingSecuritySection_UsesDefaultSecuritySettings()
     {
         var config = await LoadAsync("{\"schemaVersion\":2,\"clientAccess\":{\"mode\":1}}");
 
-        config.Security.DestinationPortRestrictionsEnabled.Should().BeTrue();
+        config.Security.DestinationPortRestrictionsEnabled.Should().BeFalse();
         config.Security.AllowedDestinationPorts.Should().Equal(80, 443, 587, 465);
         config.Security.DestinationHostRestrictionsEnabled.Should().BeFalse();
     }
 
     [Fact]
-    public async Task SecuritySectionWithoutTheSwitch_KeepsPortRestrictionsOn()
+    public async Task SecuritySectionWithoutTheSwitch_UsesDefaultPortRestrictionSetting()
     {
         var config = await LoadAsync("{\"schemaVersion\":2,\"clientAccess\":{\"mode\":1},\"security\":{\"requireAuthentication\":false}}");
 
-        config.Security.DestinationPortRestrictionsEnabled.Should().BeTrue();
+        config.Security.DestinationPortRestrictionsEnabled.Should().BeFalse();
         config.Security.AllowedDestinationPorts.Should().Equal(80, 443, 587, 465);
     }
 

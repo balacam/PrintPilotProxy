@@ -1,0 +1,19 @@
+services:
+  printpilotproxy:
+    image: printpilotproxy:1.2.1
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: printpilotproxy
+    restart: unless-stopped
+    # On Linux LAN hosts, uncomment `network_mode: host` (and remove `ports:`) so UDP 37421 LAN discovery
+    # broadcasts reach the container and the IP ACL sees real client LAN addresses instead of Docker NAT.
+    # network_mode: host
+    ports:
+      - "3128:3128/tcp"
+      - "37421:37421/udp"
+    volumes:
+      - printpilotproxy-data:/data
+
+volumes:
+  printpilotproxy-data:

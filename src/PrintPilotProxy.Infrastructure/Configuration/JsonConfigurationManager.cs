@@ -162,10 +162,10 @@ namespace PrintPilotProxy.Infrastructure.Configuration
                 if (!File.Exists(filePath))
                 {
                     _logger.LogInformation("Configuration file not found, creating default.");
-                    // A fresh install starts closed: no client is allowed until an administrator adds one.
-                    // Existing configuration files are never changed by this.
+                    // A fresh install starts with AllowAll and all destination ports allowed (existing files are never changed).
                     var defaultConfig = new ProxyConfiguration();
-                    defaultConfig.ClientAccess.Mode = ClientAccessMode.AllowList;
+                    defaultConfig.ClientAccess.Mode = ClientAccessMode.AllowAll;
+                    defaultConfig.Security.DestinationPortRestrictionsEnabled = false;
                     await SaveInternalAsync(defaultConfig, cancellationToken);
                     return defaultConfig;
                 }

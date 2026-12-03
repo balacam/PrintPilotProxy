@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.2.1] - 2026-12-03
+
+### Added
+- Added Docker support (`Dockerfile`, `.dockerignore`, `deploy/docker/docker-compose.yml`, `docs/DOCKER.md`) with a non-root Linux container image running `PrintPilotProxy.Service` and the `printpilotproxy` CLI under `PRINTPILOTPROXY_ROOT=/data`.
+
+### Changed
+- New installations now default to `ClientAccess.Mode = AllowAll` and `Security.DestinationPortRestrictionsEnabled = false` (all destination ports allowed). Existing configurations keep their saved settings, and damaged files missing `clientAccess.mode` still fail closed to `AllowList` (PX-03).
+
+### Fixed
+- Fixed Windows named-pipe console-session detection (`NamedPipeIpcServer` called nonexistent `GetActiveConsoleSessionId` instead of `WTSGetActiveConsoleSessionId` in `kernel32.dll`, which silently fell back to session 0 and rejected non-elevated console users with `Access denied` on configuration updates and proxy control commands).
+
 ## [1.2.0] - 2026-12-03
 
 - Added the Avalonia management console for Windows, Linux and macOS. It shares the management view models and 13 interface languages with WPF.

@@ -175,8 +175,7 @@ public sealed class NamedPipeIpcServer : IIpcServer, IAsyncDisposable
                 var isInteractive = windowsIdentity.User?.IsWellKnown(WellKnownSidType.InteractiveSid) == true
                                  || windowsIdentity.Groups?.Any(g => (g as SecurityIdentifier)?.IsWellKnown(WellKnownSidType.InteractiveSid) == true) == true;
 
-                int activeConsoleSessionId = 0;
-                try { activeConsoleSessionId = (int)GetActiveConsoleSessionId(); } catch { }
+                var activeConsoleSessionId = QueryActiveConsoleSessionId();
                 
                 int callerSessionId = System.Diagnostics.Process.GetCurrentProcess().SessionId;
                 try 
@@ -189,7 +188,7 @@ public sealed class NamedPipeIpcServer : IIpcServer, IAsyncDisposable
                 } 
                 catch { }
 
-                bool isActiveConsoleUser = (callerSessionId == activeConsoleSessionId && callerSessionId != 0) || isSystem || isAdmin;
+                bool isActiveConsoleUser = IsActiveConsoleSession(callerSessionId, activeConsoleSessionId) || isSystem || isAdmin;
 
                 identity = new IpcClientIdentity
                 {
@@ -212,8 +211,18 @@ public sealed class NamedPipeIpcServer : IIpcServer, IAsyncDisposable
         }
     }
 
-    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
-    private static extern uint GetActiveConsoleSessionId();
+    internal const uint NoActiveConsoleSession = 0xFFFFFFFF;
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    internal static uint QueryActiveConsoleSessionId() => WTSGetActiveConsoleSessionId();
+
+    internal static bool IsActiveConsoleSession(int callerSessionId, uint activeConsoleSessionId)
+        => callerSessionId > 0
+           && activeConsoleSessionId != NoActiveConsoleSession
+           && (uint)callerSessionId == activeConsoleSessionId;
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint WTSGetActiveConsoleSessionId();
 
     private NamedPipeServerStream CreateSecureServerStream()
     {

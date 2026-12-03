@@ -48,6 +48,7 @@ graph LR
 - **Windows** (x64): Windows Service, WPF desktop app and CLI. The Avalonia app can also be run from source.
 - **Linux** (x64, arm64): systemd service and CLI. The optional desktop archive includes the Avalonia app for an X11 or XWayland session. See [docs/LINUX.md](docs/LINUX.md).
 - **macOS** (Intel, Apple Silicon): launchd service and CLI, with an optional Avalonia `.app` bundle. See [docs/LINUX.md](docs/LINUX.md#macos).
+- **Docker**: Non-root Linux container image (`Dockerfile`, `deploy/docker/docker-compose.yml`) with Service + CLI and persistent `/data` volume. See [docs/DOCKER.md](docs/DOCKER.md).
 
 ## Quick Start
 
