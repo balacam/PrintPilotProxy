@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.0] - 2026-12-04
+
+- Publish the Windows x64 and Linux x64/ARM64 packages at version 1.3.0.
+- Add Docker Hub installation and management instructions for Linux and Docker Desktop.
+- Document Ubuntu 26.04's ICU dependency and the distinction between LAN discovery and a published container port.
+
 ## [1.2.2] - 2026-12-03
 
 ### Added

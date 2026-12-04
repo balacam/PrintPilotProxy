@@ -2,20 +2,31 @@
 
 PrintPilotProxy ships a Linux container image containing the headless proxy service (`PrintPilotProxy.Service`) and the management CLI (`printpilotproxy`).
 
-## 1. Quick Start
+## 1. Install from Docker Hub
 
-### From a Release Docker Archive (offline-friendly)
+On a native Linux host, `--network host` gives the proxy direct access to the LAN for discovery. Before starting it, restrict inbound TCP 3128 and UDP 37421 to your client network in the host firewall.
+
 ```sh
-docker load -i PrintPilotProxy-1.2.2-docker-linux-x64.tar.gz
+docker pull adminalacamit/printpilotproxy:1.3.0
 docker run -d --name printpilotproxy --restart unless-stopped \
-  -p 3128:3128/tcp -p 37421:37421/udp \
+  --network host \
   -v printpilotproxy-data:/data \
-  printpilotproxy:1.2.2
+  adminalacamit/printpilotproxy:1.3.0
 ```
 
-### Build and Run with Docker Compose
+For Docker Desktop, replace `--network host` with `-p 192.168.10.10:3128:3128/tcp -p 192.168.10.10:37421:37421/udp`, using the host address on the client network in place of `192.168.10.10`. Enter that host address in PrintPilot's Internet Settings when UDP discovery does not reach the container.
+
+### Run with Docker Compose
+
 ```sh
-docker compose -f deploy/docker/docker-compose.yml up -d --build
+docker compose -f deploy/docker/docker-compose.yml pull
+docker compose -f deploy/docker/docker-compose.yml up -d
+```
+
+### Build from source
+
+```sh
+docker build -t printpilotproxy:local .
 ```
 
 ## 2. Managing the Running Container
@@ -29,15 +40,19 @@ docker exec printpilotproxy printpilotproxy clients list
 docker exec printpilotproxy printpilotproxy clients add 192.168.1.0/24 --name "Office LAN"
 docker exec printpilotproxy printpilotproxy access mode allow-list --yes
 docker exec printpilotproxy printpilotproxy ports restrict on
-docker exec printpilotproxy printpilotproxy logs tail -n 50
+docker exec printpilotproxy printpilotproxy logs tail --lines 50
 ```
 
 ## 3. Networking Notes (Host vs Bridge Mode)
 
 - **Linux LAN servers (recommended):** Use `network_mode: host` (uncomment in `deploy/docker/docker-compose.yml` and remove `ports:`). This lets UDP `37421` broadcast discovery work directly on your LAN and ensures IP ACL rules see the real client IP addresses rather than Docker's bridge gateway IP.
-- **Windows / macOS Docker Desktop (bridge mode):** Publish `-p 3128:3128/tcp -p 37421:37421/udp`. Clients connect to `<host-ip>:3128`. In bridge mode, client traffic is NATted through Docker's bridge gateway IP, so `AllowAll` (the default) works out of the box.
+- **Windows / macOS Docker Desktop (bridge mode):** Clients connect to the published host address. LAN broadcasts may fail to reach the container, and the proxy can see the Docker bridge gateway instead of the original client IP. Restrict access in the host firewall when the original source IP is unavailable inside the container.
 
-## 4. Persistent `/data` Layout
+## 4. Verify the installation
+
+Run `docker exec printpilotproxy printpilotproxy status` and check that the engine is running. On a PrintPilot PC, open **Internet Settings**, select **Auto**, then use **Test Connection**. For another subnet or a bridge deployment without discovery, enter the reachable host IP in the PrintPilotProxy address field. The standard TCP port is 3128.
+
+## 5. Persistent `/data` layout
 
 | Path inside container | Purpose |
 |---|---|

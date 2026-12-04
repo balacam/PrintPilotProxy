@@ -58,14 +58,14 @@ sudo dseditgroup -o edit -a alice -t user printpilotproxy   # macOS
 ## Headless Linux server walkthrough
 
 The steps below use the x64 archive; use `linux-arm64` on ARM servers. The archive is self-contained: no .NET runtime
-and no desktop libraries are needed (minimal server images without ICU need the distro's `libicu` package, e.g.
-`libicu74` on Ubuntu 24.04 or `libicu` on RHEL/Fedora).
+and no desktop libraries are needed. Minimal server images without ICU need the distro's ICU package, for example
+`libicu78` on Ubuntu 26.04, `libicu74` on Ubuntu 24.04 or `libicu` on RHEL/Fedora.
 
 ### 1. Install
 
 ```sh
-tar -xzf PrintPilotProxy-1.2.0-linux-x64.tar.gz
-cd printpilotproxy-1.2.0-linux-x64
+tar -xzf PrintPilotProxy-1.3.0-linux-x64.tar.gz
+cd printpilotproxy-1.3.0-linux-x64
 sudo ./install.sh
 ```
 

@@ -1,6 +1,6 @@
 services:
   printpilotproxy:
-    image: printpilotproxy:1.2.2
+    image: adminalacamit/printpilotproxy:1.3.0
     build:
       context: ../..
       dockerfile: Dockerfile
